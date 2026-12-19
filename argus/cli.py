@@ -57,6 +57,9 @@ def chat(words: list[str]) -> int:
 
 
 def main() -> None:
+    if sys.argv[1:2] == ["ui"]:  # The UI has options of its own.
+        from argus.ui.__main__ import main as ui_main
+        return ui_main(sys.argv[2:])
     parser = argparse.ArgumentParser(prog="argus", description="Local-first desktop assistant")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("chat", help="ask one question, or start a chat").add_argument("text", nargs="*")
@@ -64,7 +67,7 @@ def main() -> None:
     commands.add_parser("status", help="show the daemon's state")
     commands.add_parser("logs", help="show recent log lines").add_argument("-n", type=int, default=40)
     commands.add_parser("eval", help="run the evaluation").add_argument("rest", nargs=argparse.REMAINDER)
-    commands.add_parser("ui", help="open the panel").add_argument("rest", nargs=argparse.REMAINDER)
+    commands.add_parser("ui", help="open the panel")
     commands.add_parser("daemon", help="run the daemon in the foreground")
     args = parser.parse_args()
     if args.command == "chat":
@@ -84,9 +87,6 @@ def main() -> None:
         from pathlib import Path
         sys.exit(subprocess.run([sys.executable, str(Path(__file__).parent.parent / "scripts/eval.py"),
                                  *args.rest]).returncode)
-    elif args.command == "ui":
-        from argus.ui.__main__ import main as ui_main
-        ui_main(args.rest)
     elif args.command == "daemon":
         from argus.daemon import main as daemon_main
         daemon_main()

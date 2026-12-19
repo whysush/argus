@@ -1,7 +1,7 @@
 # Progress
 
-- Done: phase 0 (system, model), phase 1 (daemon, chat)
-- Current phase: 2 (UI). The panel, field and edge code and the 11-state gallery exist. The taskbar module is next.
+- Done: phases 0 to 2 (system, daemon, chat, UI, taskbar module)
+- Current phase: 3 to 5 (apps, files, web, screen)
 
 ## Open problems
 (none)

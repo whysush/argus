@@ -8,6 +8,7 @@ import tkinter as tk
 
 from argus.ui.paint import BLACK, WHITE, Painter
 from argus.ui.place import monitors
+from argus.ui.xfocus import load_x11, wrapper_id
 
 THICK = 2
 LABEL_W, LABEL_H = 398, 22
@@ -18,9 +19,8 @@ class ClickThrough:
     """Gives a window an empty input region with the X SHAPE extension."""
 
     def __init__(self) -> None:
-        self.x11 = ctypes.CDLL(ctypes.util.find_library("X11") or "libX11.so.6")
+        self.x11 = load_x11()
         self.ext = ctypes.CDLL(ctypes.util.find_library("Xext") or "libXext.so.6")
-        self.x11.XOpenDisplay.restype = ctypes.c_void_p
         self.x11.XFlush.argtypes = [ctypes.c_void_p]
         self.ext.XShapeCombineRectangles.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int,
                                                      ctypes.c_int, ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int]
@@ -28,7 +28,7 @@ class ClickThrough:
 
     def apply(self, window: tk.Toplevel) -> None:
         window.update_idletasks()
-        for xid in {window.winfo_id(), int(window.wm_frame(), 16)}:
+        for xid in {window.winfo_id(), wrapper_id(self.x11, self.display, window)}:
             self.ext.XShapeCombineRectangles(self.display, xid, SHAPE_INPUT, 0, 0, None, 0, SHAPE_SET, 0)
         self.x11.XFlush(self.display)
 

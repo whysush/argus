@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import socket
 import sys
+import time
 import tkinter as tk
 import webbrowser
 from typing import Any
@@ -12,7 +14,8 @@ from typing import Any
 from argus.client import DaemonClient
 from argus.ui import edge, field, panel
 from argus.ui.paint import BLACK, WHITE, Painter, FAMILY
-from argus.ui.place import field_rect, panel_rect
+from argus.ui.place import field_rect, panel_rect, position_file
+from argus.ui.xfocus import KeyboardFocus
 from argus.util import ram_text
 
 BLINK_MS = 530
@@ -23,6 +26,7 @@ class App:
         self.client = client
         self.view: dict[str, Any] = {"state": "thread", "data": {}, "messages": [], "busy": False, "model": "",
                                      "quant": "", "online": False, "corner": "br", "reduce_motion": False, "voice": False}
+        self.last_key = self.question_at = 0.0
         self.blink, self.scroll, self.overflow, self.hidden, self.dirty = True, 0, 0, False, False
         self.root = tk.Tk(className="argus")
         self.root.withdraw()
@@ -36,6 +40,11 @@ class App:
         self.hint = tk.Label(self.field_win, bg=BLACK, fg=WHITE, font=(FAMILY, -12), bd=0, padx=0, pady=0, anchor="w")
         self.hint.bind("<Button-1>", lambda event: self.focus())
         self.edge = edge.Edge(self.root)
+        self.keyboard = KeyboardFocus()
+        if os.path.exists(position_file()):
+            # The GNOME taskbar module is loaded. GNOME owns every click over the bar, so the field window lets clicks
+            # through and the module sends them back as "click" events.
+            edge.ClickThrough().apply(self.field_win)
         self._bind()
         self.root.tk.createfilehandler(client.sock, tk.READABLE, self.read)
         self.buffer = b""
@@ -125,23 +134,42 @@ class App:
                 before = self.view["state"]
                 self.view = event["view"]
                 if self.view["state"] != before:
+                    self.question_at = time.monotonic()
                     self.scroll = 0
                     if self.hidden and self.view["state"] in ("confirm", "escalate"):
                         self.show_panel()
-                    if self.view["state"] in ("confirm", "escalate"):
-                        self.panel_win.focus_force()  # Enter must reach the question, not the text entry.
-                    elif before in ("confirm", "escalate", "control", "listening"):
+                    if self.view["state"] in ("confirm", "escalate", "listening") or before in ("confirm", "escalate", "control", "listening"):
                         self.focus()
+            elif event["ev"] == "click":
+                # The taskbar receives clicks on the field's area and passes them on.
+                action = self.field_paint.action_at(event["x"], field.H // 2)
+                if action:
+                    self.act(*action)
+                else:
+                    self.show_panel()
+                    self.focus()
+                return
+            elif event["ev"] == "capture":
+                # Step aside while a screenshot is taken.
+                (self.panel_win.withdraw if event["on"] or self.hidden else self.panel_win.deiconify)()
             elif event["ev"] == "token" and not event.get("included") and self.view["messages"]:
                 self.view["messages"][-1]["text"] += event["text"]
         self.schedule()
 
     # ---- input ------------------------------------------------------------------------------------------------
     def focus(self) -> None:
-        if field.accepts_text(self.view):
-            self.entry.focus_force()
+        """Take the keyboard. GNOME may take it back while the overview or a menu closes, so ask again shortly after."""
+        for delay in (1, 150, 400):
+            self.root.after(delay, self.grab_focus)
+
+    def grab_focus(self) -> None:
+        question = self.view["state"] in ("confirm", "escalate")
+        if field.accepts_text(self.view) or self.hidden:
+            self.keyboard.give(self.field_win)
+            (self.entry if not question else self.field_win).focus_set()
         else:
-            self.panel_win.focus_force()
+            self.keyboard.give(self.panel_win)  # Enter must reach the question, not the text entry.
+            self.panel_win.focus_set()
 
     def show_panel(self) -> None:
         self.hidden = False
@@ -218,8 +246,13 @@ class App:
         return "break"
 
     def key(self, event: Any) -> str | None:
+        now = time.monotonic()
+        quiet, self.last_key = now - max(self.last_key, self.question_at), now
         if self.view["state"] == "confirm" and event.char == "a":
-            self.act("answer", True)
+            # Only a lone "a" allows the action. An "a" inside a sentence that was being typed when the question opened
+            # must not count, so there has to be a pause of 0.6 s before it.
+            if quiet > 0.6:
+                self.act("answer", True)
             return "break"
         if self.view["state"] == "listening" and event.keysym == "space":
             self.client.send(cmd="mic_send")
@@ -252,15 +285,22 @@ class App:
 def main(arguments: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="argus ui")
     parser.add_argument("--field", help="x,y of the taskbar field, as reported by the taskbar module")
+    parser.add_argument("--click", type=int, help="x position of the click inside the field")
     parser.add_argument("--mic", action="store_true", help="start listening at once")
     args = parser.parse_args(arguments)
     try:
-        client = DaemonClient("ui")
+        client = DaemonClient("")
     except OSError:
         sys.exit("argus: the daemon is not running. start it with: systemctl --user start argus")
-    if args.mic:
+    mic = args.mic or (args.click is not None and args.click >= field.W - field.CELL)
+    client.send(cmd="ui_open", click=args.click, mic=mic)
+    if not client.wait("ui_open")["first"]:
+        return  # A UI process is already open and has received the click.
+    app = App(args.field, client)
+    client.send(cmd="hello", role="ui")
+    if mic:
         client.send(cmd="mic")
-    App(args.field, client).root.mainloop()
+    app.root.mainloop()
 
 
 if __name__ == "__main__":

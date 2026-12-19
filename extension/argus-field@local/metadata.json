@@ -1,0 +1,7 @@
+{
+  "uuid": "argus-field@local",
+  "name": "Argus Field",
+  "description": "Shows the Argus field in the taskbar, directly left of the date. A click opens the Argus panel.",
+  "shell-version": ["42"],
+  "version": 1
+}

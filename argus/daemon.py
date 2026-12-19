@@ -70,6 +70,14 @@ class Daemon:
         if command == "hello":
             connection.role, connection.subscribed = str(message.get("role", "")), True
             connection.send({"ev": "view", "view": session.view()})
+        elif command == "ui_open":
+            others = [c for c in self.connections if c.role == "ui"]
+            for other in others:
+                click = message.get("click")
+                other.send({"ev": "click", "x": 60 if click is None else click})
+            connection.send({"ev": "ui_open", "first": not others})
+            if not others:
+                connection.role = "ui"  # It subscribes with "hello" once its windows exist.
         elif command == "ask":
             connection.send({"ev": "accepted", "ok": session.ask(str(message.get("text", "")))})
         elif command == "stop":

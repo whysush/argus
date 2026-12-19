@@ -1,0 +1,7 @@
+.argus-field { width: 338px; height: 26px; border: 1px solid #ffffff; background-color: #000000; margin: 0 6px; }
+.argus-cell { width: 27px; color: #ffffff; font-family: "JetBrainsMono Nerd Font"; text-align: center; }
+.argus-dot { font-size: 10px; }
+.argus-mic { font-size: 12px; }
+.argus-text { color: #ffffff; font-family: "JetBrainsMono Nerd Font"; font-size: 12px; font-weight: normal; padding-left: 12px; }
+.argus-hint { color: #ffffff; font-family: "JetBrainsMono Nerd Font"; font-size: 10px; font-weight: normal; padding-right: 10px; }
+.argus-divider { width: 1px; background-color: #ffffff; }
