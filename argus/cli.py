@@ -35,8 +35,9 @@ def ask(client, text: str) -> bool:
             shown += event["text"]
             print(event["text"], end="", flush=True)
         elif kind == "done":
-            if event["text"].strip() not in shown:
-                print(event["text"], end="")
+            # Tools such as web search add a source list that was not streamed.
+            final = event["text"]
+            print(final[len(shown):] if final.startswith(shown) else "" if final in shown else final, end="")
             print()
             return event["ok"]
     return False
@@ -68,6 +69,8 @@ def main() -> None:
     commands.add_parser("logs", help="show recent log lines").add_argument("-n", type=int, default=40)
     commands.add_parser("eval", help="run the evaluation").add_argument("rest", nargs=argparse.REMAINDER)
     commands.add_parser("ui", help="open the panel")
+    commands.add_parser("key", help="store an API key in the system keyring").add_argument(
+        "provider", choices=["claude", "chatgpt", "gemini"])
     commands.add_parser("daemon", help="run the daemon in the foreground")
     args = parser.parse_args()
     if args.command == "chat":
@@ -87,6 +90,12 @@ def main() -> None:
         from pathlib import Path
         sys.exit(subprocess.run([sys.executable, str(Path(__file__).parent.parent / "scripts/eval.py"),
                                  *args.rest]).returncode)
+    elif args.command == "key":
+        import getpass
+        import keyring
+        from argus.cloud import SERVICE
+        keyring.set_password(SERVICE, args.provider, getpass.getpass(f"{args.provider} API key (not shown): "))
+        print("stored in the system keyring")
     elif args.command == "daemon":
         from argus.daemon import main as daemon_main
         daemon_main()

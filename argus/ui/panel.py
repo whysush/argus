@@ -252,7 +252,7 @@ def confirm(p: Painter, data: dict[str, Any]) -> None:
     p.text(M, 514, "⏎ deny · a allow once · argus never remembers this choice", 10)
 
 
-def escalate(p: Painter, data: dict[str, Any]) -> None:
+def escalate(p: Painter, data: dict[str, Any], scroll: int) -> int:
     label(p, 61, "◇ BEYOND LOCAL MODEL")
     p.text(M, 91, "This is beyond the local model. Send to", 14, True)
     p.text(M, 112, "Claude / ChatGPT / Gemini?", 14, True)
@@ -277,17 +277,21 @@ def escalate(p: Painter, data: dict[str, Any]) -> None:
     for line in wrap(data["sends"], 49)[:3]:
         p.text(M, y, line, 11)
         y += 16
-    preview = data.get("payload", "")
+    preview, overflow = data.get("payload", ""), 0
     if preview:
         rows = wrap(preview, 54)
-        room = (470 - y - 14) // 13
+        room = (456 - y - 14) // 13
+        first = min(scroll // 13, max(0, len(rows) - room))
+        overflow = 13 * max(0, len(rows) - room)
         p.box(M, y, INNER, 14 + 13 * min(room, len(rows)))
-        for index, line in enumerate(rows[:room]):
-            last = index == room - 1 and len(rows) > room
-            p.text(M + 10, y + 13 + 13 * index, f"… {len(rows) - room + 1} more lines" if last else line, 10)
+        for index, line in enumerate(rows[first:first + room]):
+            p.text(M + 10, y + 13 + 13 * index, line, 10)
+        if overflow:
+            p.text(M, 466, f"lines {first + 1}-{min(len(rows), first + room)} of {len(rows)} · ↑↓ to read all", 10)
     name = dict(CLOUDS)[chosen]
     p.button(M, 481, 170, 39, f"Send to {name}", ("answer", chosen), True)
     p.button(M + 178, 481, 170, 39, "Keep local", ("answer", None))
+    return overflow
 
 
 def toggle(p: Painter, y: int, name: str, key: str, data: dict[str, Any], note: str = "") -> None:
@@ -352,7 +356,7 @@ def draw(p: Painter, view: dict[str, Any], blink: bool, scroll: int, ram: str) -
     elif state == "confirm":
         confirm(p, data)
     elif state == "escalate":
-        escalate(p, data)
+        overflow = escalate(p, data, scroll)
     elif state == "settings":
         settings(p, data)
     else:

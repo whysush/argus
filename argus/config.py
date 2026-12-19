@@ -44,6 +44,9 @@ chatgpt_model = "gpt-5"
 gemini_url = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 gemini_model = "gemini-2.5-pro"
 
+[web]
+searx_url = ""                       # address of a SearXNG server for full web search; empty uses open sources
+
 [permissions]
 screen = true                        # take screenshots
 input = true                         # control mouse and keyboard
@@ -53,6 +56,7 @@ web = true                           # web search and page fetches
 [limits]
 steps = 8                            # tool calls per request
 control_steps = 60                   # actions per device-control task
+watch_seconds = 600                  # longest time to watch a video on the screen
 step_timeout = 60                    # seconds per step
 '''
 

@@ -108,6 +108,14 @@ def answer(session: "Session", request: str, steps: list[tuple[dict[str, Any], s
 def run(session: "Session", request: str) -> str:
     """Handle one request from start to finish and return the final text."""
     steps: list[tuple[dict[str, Any], str]] = []
+    # About 3.5 characters make one token. Part of the window is needed for the tool list and the answer.
+    if len(request) / 3.5 > session.cfg["model"]["num_ctx"] - 2500 and "escalate" in session.registry.tools:
+        result = execute(session, session.registry.tools["escalate"], {
+            "reason": f"this request is about {len(request) / 3500:.0f}k tokens long, more than the local model's "
+                      f"{session.cfg['model']['num_ctx'] // 1024}k window can hold."})
+        if result.final:
+            return result.text
+        request = request[:int((session.cfg["model"]["num_ctx"] - 3000) * 3)]
     for _ in range(session.cfg["limits"]["steps"]):
         session.stop_token.check()
         call = choose(session, request, steps)

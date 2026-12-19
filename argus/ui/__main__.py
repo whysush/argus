@@ -64,7 +64,7 @@ class App:
         self.field_paint.canvas.bind("<Button-1>", lambda e: self.click(self.field_paint, e))
         self.panel_paint.canvas.bind("<Button-1>", lambda e: self.click(self.panel_paint, e))
         for number, step in ((4, 36), (5, -36)):
-            self.panel_paint.canvas.bind(f"<Button-{number}>", lambda e, s=step: self.wheel(s))
+            self.panel_paint.canvas.bind(f"<Button-{number}>", lambda e, s=step: self.wheel(-s if self.view["state"] == "escalate" else s))
         for window in (self.field_win, self.panel_win):
             window.bind("<Escape>", lambda e: self.escape())
             window.bind("<Return>", lambda e: self.enter(bool(e.state & 1)))
@@ -177,6 +177,7 @@ class App:
         self.panel_win.lift()
 
     def wheel(self, step: int) -> None:
+        """Scroll. A thread counts up from its newest line. The text on the escalation panel counts down from its first."""
         self.scroll = max(0, min(self.overflow, self.scroll + step))
         self.schedule()
 
@@ -241,6 +242,8 @@ class App:
         if self.view["state"] == "files" and data["rows"]:
             data["selected"] = max(0, min(len(data["rows"]) - 1, data.get("selected", 0) + step))
             self.schedule()
+        elif self.view["state"] == "escalate":
+            self.wheel(39 * step)
         elif self.view["state"] not in ("control", "confirm"):
             self.wheel(-36 * step)
         return "break"

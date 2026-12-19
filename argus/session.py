@@ -1,11 +1,12 @@
 """One running Argus session: the conversation, the current panel view, and the questions put to the user."""
 from __future__ import annotations
 
+import contextlib
 import logging
 import queue
 import threading
 import time
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 
 from argus import agent
 from argus.llm import Client, ModelError, StopToken, Stopped
@@ -21,6 +22,7 @@ class Session:
         self.client = Client(cfg["model"])
         self.log = logging.getLogger("argus")
         self.stop_token = StopToken()
+        self.finish = threading.Event()  # Ends a video session early, but still writes its summary.
         self.messages: list[dict[str, Any]] = []
         self.state: str = "thread"
         self.data: dict[str, Any] = {}
@@ -71,6 +73,16 @@ class Session:
         turns = [m for m in self.messages if m["text"]]
         return turns[:-1] if turns and turns[-1]["role"] == "user" else turns
 
+    @contextlib.contextmanager
+    def panel_hidden(self) -> Iterator[None]:
+        """Hide the panel for a moment, so it does not cover what the screenshot should show."""
+        self.emit({"ev": "capture", "on": True})
+        time.sleep(0.15)
+        try:
+            yield
+        finally:
+            self.emit({"ev": "capture", "on": False})
+
     # ---- requests ---------------------------------------------------------------------------------------------
     def ask(self, text: str) -> bool:
         """Start a request in the background. Returns False when another one is still running."""
@@ -107,7 +119,11 @@ class Session:
         self.emit({"ev": "done", "text": final or error, "ok": not error})
 
     def stop(self) -> None:
-        """Stop the running request now. Any open question counts as a refusal."""
+        """Stop the running request now. Any open question counts as a refusal. While a video is being watched, the first
+        STOP ends the watching and lets the summary finish."""
+        if self.state == "watching" and not self.finish.is_set():
+            self.finish.set()
+            return
         self.stop_token.set()
         self._answers.put(("stop", None))
 
