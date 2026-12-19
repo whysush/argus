@@ -16,6 +16,7 @@ class Result:
     text: str
     final: bool = False
     ok: bool = True
+    denied: bool = False  # The user refused it in the confirm panel. The request ends there.
 
 
 @dataclass

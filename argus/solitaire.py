@@ -390,8 +390,9 @@ def describe(board: Board, move: Move) -> str:
     return f"{card} onto {target[-1]}" if target else f"{card} to the empty column"
 
 
-def play(session: "Session", hands: "Hands", task: str, games: int = 1) -> dict[str, int]:
-    """Play until the game is won or stuck, or the step budget is used. Returns the counts."""
+def play(session: "Session", hands: "Hands", task: str, games: int = 3) -> dict[str, int]:
+    """Play until the game is won or stuck, or the step budget is used. When a game is stuck before 20 moves, a new one is
+    dealt, up to `games` in total. Returns the counts."""
     reader = Reader(session)
     started, steps = time.time(), []
     session.show("control", task=task, detail="aisleriot · klondike · reading the cards", steps=steps, started=started)
@@ -417,7 +418,7 @@ def play(session: "Session", hands: "Hands", task: str, games: int = 1) -> dict[
             count["deals"] += 1
             idle += 1
             if after == board or idle > 50:
-                if count["games"] >= games:
+                if count["games"] >= games or count["valid"] >= 20:
                     break
                 count["games"] += 1
                 idle = 0

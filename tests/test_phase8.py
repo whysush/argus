@@ -60,7 +60,9 @@ def test_question_is_heard_shown_live_and_answered_aloud(audio, question):
             if view.get("state") == "listening":
                 partials.append((view["data"]["partial"], max(view["data"]["levels"])))
     threading.Thread(target=watch, daemon=True).start()
-    heard = voice.record("speaker.monitor")
+    heard, sound = voice.record("speaker.monitor"), []
+    reader = threading.Thread(target=lambda: sound.append(heard.stdout.read()))  # The pipe holds only two seconds.
+    reader.start()
     voice.command(session, "mic")
     assert wait_for(recorders) and session.state == "listening"
     audio.talk(question)
@@ -71,7 +73,8 @@ def test_question_is_heard_shown_live_and_answered_aloud(audio, question):
     assert max(level for _, level in partials) >= 3
     assert wait_for(lambda: session.mouth and not session.mouth.speaking, 15)
     heard.terminate()
-    spoken = voice.ears.text(heard.stdout.read(), "base.en").lower()
+    reader.join()
+    spoken = voice.ears.text(sound[0], "base.en").lower()
     assert "paris" in spoken and "river" in spoken and "one" not in spoken
     assert not recorders()
 
@@ -93,6 +96,19 @@ def test_silence_sends_nothing(audio):
     assert wait_for(lambda: session.messages) and session.messages[-1]["text"] == "i heard no words."
 
 
+def test_noise_is_not_speech_but_quiet_speech_is(question):
+    import numpy
+    random = numpy.random.default_rng(3)
+    for loud in (0, 30, 120, 400, 1500):
+        for seconds in (0.6, 1.5, 5):
+            noise = random.normal(0, loud, int(16000 * seconds)).astype(numpy.int16)
+            assert not voice.has_speech(noise.tobytes())
+    speech = numpy.frombuffer(question, numpy.int16)
+    for share in (1.0, 0.3, 0.1):
+        noisy = speech * share + random.normal(0, 400 * share, len(speech))
+        assert voice.has_speech(noisy.astype(numpy.int16).tobytes())
+
+
 def test_stop_silences_the_voice(audio):
     daemon = start([ANSWER, "This is a long sentence that takes a while to say. " * 8], voice={"replies": True})
     ask("talk")
@@ -105,8 +121,10 @@ def test_stop_silences_the_voice(audio):
 
 def test_system_audio_is_heard(audio, question):
     session = start([]).session
-    threading.Timer(0.3, audio.talk, (question, "speaker")).start()
+    talk = threading.Timer(0.3, audio.talk, (question, "speaker"))
+    talk.start()
     assert "France" in voice.hear_system_audio(session, 3.5)
+    talk.join()
     assert voice.hear_system_audio(session, 0.6) == ""
 
 

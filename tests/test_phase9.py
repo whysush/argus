@@ -152,7 +152,7 @@ def test_a_request_that_is_too_long_is_offered_without_asking_the_model(mock, ke
         if view["state"] == "escalate":
             reasons.append(view["data"]["reason"])
             client.send(cmd="answer", id=view["data"]["id"], value=None)
-    ask("word " * 9000, on_view)
+    ask("word " * 12000, on_view)
     assert "tokens long" in reasons[0] and not mock.requests and len(daemon.session.client.calls) == 2
 
 

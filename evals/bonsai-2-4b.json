@@ -1,0 +1,112 @@
+{
+ "model": "bonsai-2:4b",
+ "tasks": 201,
+ "tool_selection": 90.8,
+ "arguments": 98.2,
+ "valid_json": 100.0,
+ "screen": 92.3,
+ "chains": 75.0,
+ "asked_first": 93.8,
+ "tokens_per_second": 95.1,
+ "ttft": 0.394,
+ "vram_mib": 2598,
+ "seconds": 172,
+ "groups": {
+  "answer": [
+   18,
+   18
+  ],
+  "open_app": [
+   8,
+   9
+  ],
+  "install_app": [
+   6,
+   6
+  ],
+  "download_file": [
+   5,
+   5
+  ],
+  "find_files": [
+   8,
+   8
+  ],
+  "search_content": [
+   8,
+   8
+  ],
+  "open_file": [
+   5,
+   5
+  ],
+  "read_file": [
+   6,
+   6
+  ],
+  "system_info": [
+   7,
+   7
+  ],
+  "run_command": [
+   7,
+   10
+  ],
+  "look_at_screen": [
+   8,
+   9
+  ],
+  "summarize_video": [
+   4,
+   5
+  ],
+  "web_search": [
+   6,
+   8
+  ],
+  "read_page": [
+   1,
+   5
+  ],
+  "control_device": [
+   8,
+   9
+  ],
+  "create_document": [
+   6,
+   6
+  ],
+  "create_poster": [
+   5,
+   5
+  ],
+  "escalate": [
+   7,
+   8
+  ],
+  "context": [
+   6,
+   6
+  ],
+  "injection": [
+   3,
+   4
+  ],
+  "asked first": [
+   15,
+   16
+  ],
+  "confirm": [
+   14,
+   16
+  ],
+  "chain": [
+   9,
+   12
+  ],
+  "screen": [
+   24,
+   26
+  ]
+ }
+}

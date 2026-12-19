@@ -9,22 +9,28 @@ from argus.config import binary
 
 
 class Xvfb:
-    """An off-screen X server. It picks a free display number by itself."""
+    """An off-screen X server. Its number is 90 or higher and it never takes a number whose files exist. Letting Xvfb pick
+    is not safe: inside a network namespace it cannot see the real display :0, takes that number and removes its socket."""
 
     def __init__(self, size: str = "1920x1080x24") -> None:
         self.size = size
 
     def __enter__(self) -> "Xvfb":
-        read, write = os.pipe()
-        self.process = subprocess.Popen([binary("Xvfb", "xvfb"), "-displayfd", str(write), "-screen", "0", self.size,
-                                         "-nolisten", "tcp"], pass_fds=[write], stderr=subprocess.DEVNULL)
-        os.close(write)
-        with os.fdopen(read) as handle:
-            number = handle.readline().strip()
-        if not number:
-            raise RuntimeError("Xvfb did not start")
-        self.name = f":{number}"
-        return self
+        for number in range(90, 400):
+            if os.path.lexists(f"/tmp/.X{number}-lock") or os.path.lexists(f"/tmp/.X11-unix/X{number}"):
+                continue
+            read, write = os.pipe()
+            self.process = subprocess.Popen([binary("Xvfb", "xvfb"), f":{number}", "-displayfd", str(write), "-screen", "0",
+                                             self.size, "-nolisten", "tcp"], pass_fds=[write], stderr=subprocess.DEVNULL)
+            os.close(write)
+            with os.fdopen(read) as handle:
+                ready = handle.readline().strip()
+            if ready == str(number):
+                self.name = f":{number}"
+                return self
+            self.process.kill()  # Another test took this number at the same moment.
+            self.process.wait()
+        raise RuntimeError("Xvfb did not start")
 
     def __exit__(self, *details: Any) -> None:
         self.process.terminate()

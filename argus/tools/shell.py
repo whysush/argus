@@ -67,7 +67,7 @@ def run_command(session: "Session", args: dict[str, Any]) -> Result:
     return Result(f"exit code {process.returncode}. output:\n{out[-3000:] or '(none)'}", ok=process.returncode == 0)
 
 
-TOOLS = [Tool("system_info", "RAM, CPU, disk, battery, uptime and current time of this computer, and which programs use "
+TOOLS = [Tool("system_info", "RAM, CPU, disk, battery, uptime and the current time (you do not know the time yourself), and which programs use "
               "the most memory", {}, "shell", system_info),
          Tool("run_command", "run a shell command; for anything on this computer that no other tool covers",
               {"command": {"type": "string"}}, "shell", run_command, destructive=True, preview=run_preview)]

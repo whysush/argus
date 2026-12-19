@@ -94,5 +94,5 @@ def open_app(session: "Session", args: dict[str, Any]) -> Result:
     return Result(f"opened {app.name}.")
 
 
-TOOLS = [Tool("open_app", "start an installed application, e.g. firefox, terminal, calculator",
+TOOLS = [Tool("open_app", "start an application the user needs or wants to run, e.g. firefox, terminal, calculator, a game",
               {"name": {"type": "string"}}, "shell", open_app)]

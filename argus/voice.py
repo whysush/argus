@@ -68,7 +68,7 @@ class Ears:
 
     def text(self, pcm: bytes, model: str) -> str:
         """Transcribe 16 kHz mono 16-bit audio."""
-        if len(pcm) < RATE:  # Less than half a second.
+        if len(pcm) < RATE or not has_speech(pcm):  # Less than half a second, or nobody speaks.
             return ""
         self.start(model)
         if self.timer:
@@ -95,7 +95,8 @@ class Ears:
             self.timer.daemon = True
             self.timer.start()
         # Whisper writes sounds as [BLANK_AUDIO] or (music). They are not speech.
-        return re.sub(r"\s+", " ", re.sub(r"\[[^\]]*\]|\([^)]*\)|♪", "", answer.get("text", ""))).strip()
+        words = re.sub(r"\s+", " ", re.sub(r"\[[^\]]*\]|\([^)]*\)|♪", "", answer.get("text", ""))).strip()
+        return words if re.search(r"\w", words) else ""
 
     def _end(self) -> None:
         if self.process and self.process.poll() is None:
@@ -124,6 +125,18 @@ def loudness(pcm: bytes) -> int:
         return 0
     level = (sum(s * s for s in samples[::4]) / len(samples[::4])) ** 0.5
     return next((6 - index for index, limit in enumerate((6000, 3000, 1500, 750, 350, 150)) if level > limit), 0)
+
+
+def has_speech(pcm: bytes) -> bool:
+    """Whether at least 0.3 s stands out from the background. Whisper invents words when it gets silence or plain noise."""
+    frame, levels = RATE * 2 // 10, []
+    for start in range(0, len(pcm) - frame + 1, frame):
+        samples = array.array("h", pcm[start:start + frame])[::4]
+        levels.append((sum(s * s for s in samples) / len(samples)) ** 0.5)
+    if not levels:
+        return False
+    floor = sorted(levels)[len(levels) // 5]
+    return sum(level > max(120.0, 2.2 * floor) for level in levels) >= 3
 
 
 class Listener:
@@ -231,7 +244,7 @@ def hear_system_audio(session: "Session", seconds: float) -> str:
         recorder.terminate()
         recorder.wait()
         thread.join(2)
-    return ears.text(pcm, session.cfg["voice"]["stt_model"]) if loudness(pcm) else ""
+    return ears.text(pcm, session.cfg["voice"]["stt_model"])
 
 
 # ---- text to speech ------------------------------------------------------------------------------------------------

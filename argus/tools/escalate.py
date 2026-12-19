@@ -36,6 +36,5 @@ def escalate(session: "Session", args: dict[str, Any]) -> Result:
     return Result(reply, final=True)
 
 
-TOOLS = [Tool("escalate", "offer to send the request to Claude, ChatGPT or Gemini; only when the user asks for a cloud "
-              "model, or the task is far too large or difficult for a small local model, such as refactoring a whole "
-              "codebase", {"reason": {"type": "string", "description": "one sentence for the user"}}, "web", escalate)]
+TOOLS = [Tool("escalate", "hand the request to Claude, ChatGPT or Gemini; when the user names one of them or wants a cloud "
+              "or bigger model, or the task is far too large for a small local model, such as refactoring a whole codebase", {"reason": {"type": "string", "description": "one sentence for the user"}}, "web", escalate)]

@@ -167,7 +167,7 @@ TOOLS = [
          find_files, optional=("folder",)),
     Tool("search_content", "find files that contain a word or phrase inside them",
          {"text": {"type": "string"}, "folder": FOLDER}, "files", search_content, optional=("folder",)),
-    Tool("open_file", "open an existing file or folder in its default program", {"path": {"type": "string"}}, "files",
+    Tool("open_file", "open or play an existing file or folder, in its default program", {"path": {"type": "string"}}, "files",
          open_file),
     Tool("read_file", "read a text, PDF or Word file to answer a question about it or summarise it",
          {"path": {"type": "string"}}, "files", read_file),

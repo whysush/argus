@@ -127,7 +127,7 @@ def operate(session: "Session", hands: "Hands", task: str) -> Result:
         if is_risky(step, title, program) and not session.confirm({
                 "chip": chip(line), "intro": "argus wants to do this with your mouse and keyboard:", "command": line,
                 "affects": f"window: {title or 'desktop'}", "undo": "may not be possible"}):
-            return Result(f"the user denied the action '{line}'. it did not run.", ok=False)
+            return Result(f"the user denied the action '{line}'. it did not run.", ok=False, denied=True)
         with session.panel_hidden():  # The panel must not catch a click meant for the window below it.
             perform(hands, step, left + step["x"] * image.width // 1000, top + step["y"] * image.height // 1000)
         steps[-1]["done"] = True
@@ -152,7 +152,8 @@ def control_device(session: "Session", args: dict[str, Any]) -> Result:
             count = solitaire.play(session, hands, "playing Solitaire")
             end = "the game is won" if count["won"] else "no useful move is left" if count["valid"] + count["rejected"] < \
                 session.cfg["limits"]["control_steps"] else "the step limit is reached"
-            report = f"played solitaire: {count['valid']} valid card moves and {count['deals']} deals. {end}."
+            report = (f"played solitaire: {count['valid']} valid card moves and {count['deals']} deals, "
+                      f"games: {count['games']}. {end}.")
             session.token(report)
             return Result(report, final=True)
         return operate(session, hands, args["task"])
@@ -161,5 +162,5 @@ def control_device(session: "Session", args: dict[str, Any]) -> Result:
         watcher.close()
 
 
-TOOLS = [Tool("control_device", "use the mouse and keyboard in apps that are open: click, type, change a setting, or play "
+TOOLS = [Tool("control_device", "use the mouse and keyboard in apps that are open: click, type, fill in a form, change a setting, or play "
               "Solitaire. give the whole task in words", {"task": {"type": "string"}}, "input", control_device)]
