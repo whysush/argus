@@ -84,3 +84,55 @@ class PrivateGame:
 def config_pkg(name: str) -> str:
     from argus.config import PKG_DIR
     return str(PKG_DIR / name)
+
+
+class PrivateAudio:
+    """A PulseAudio server of its own with a pretend microphone and a pretend speaker. The real ones are not used."""
+
+    def __enter__(self) -> "PrivateAudio":
+        import tempfile
+        import time
+        self.folder = tempfile.mkdtemp(prefix="argus-audio-")
+        self.server = f"unix:{self.folder}/native"
+        env = {"PATH": "/usr/bin:/bin", "HOME": self.folder, "XDG_RUNTIME_DIR": self.folder, "LANG": "C.UTF-8"}
+        self.process = subprocess.Popen(
+            ["pulseaudio", "-n", "--daemonize=no", "--exit-idle-time=-1", "--use-pid-file=no", "--disable-shm=yes",
+             "--load=module-null-sink sink_name=mic rate=16000 channels=1",
+             "--load=module-null-sink sink_name=speaker rate=22050 channels=1",
+             f"--load=module-native-protocol-unix socket={self.folder}/native auth-anonymous=1"],
+            env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.old = os.environ.get("PULSE_SERVER")
+        os.environ["PULSE_SERVER"] = self.server
+        for _ in range(100):
+            time.sleep(0.05)
+            if subprocess.run(["pactl", "set-default-sink", "speaker"], capture_output=True).returncode == 0:
+                subprocess.run(["pactl", "set-default-source", "mic.monitor"], check=True)
+                return self
+        raise RuntimeError("the private PulseAudio server did not start")
+
+    def talk(self, pcm: bytes, device: str = "mic") -> None:
+        """Play 16 kHz mono audio into the pretend microphone."""
+        subprocess.run(["pacat", "--playback", f"--device={device}", "--format=s16le", "--rate=16000", "--channels=1"],
+                       input=pcm, check=True)
+
+    def __exit__(self, *details: Any) -> None:
+        import shutil
+        self.process.terminate()
+        self.process.wait()
+        if self.old is None:
+            os.environ.pop("PULSE_SERVER", None)
+        else:
+            os.environ["PULSE_SERVER"] = self.old
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+
+def say(text: str) -> bytes:
+    """Piper's voice as 16 kHz mono 16-bit audio."""
+    import numpy
+    from piper_tts import PiperVoice
+    from argus.config import PKG_DIR
+    voice = PiperVoice.load(str(PKG_DIR.parent / "models/en_US-lessac-medium.onnx"))
+    chunks = list(voice.synthesize(text))
+    wave = numpy.concatenate([numpy.frombuffer(c.audio_int16_bytes, numpy.int16) for c in chunks])
+    wave = numpy.interp(numpy.arange(0, len(wave), chunks[0].sample_rate / 16000), numpy.arange(len(wave)), wave)
+    return numpy.pad(wave, 3000).astype(numpy.int16).tobytes()

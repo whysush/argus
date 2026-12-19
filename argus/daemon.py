@@ -127,6 +127,11 @@ class Daemon:
                 pass
         self._drop(connection)
         connection.sock.close()
+        if connection.role == "ui":  # Closing the panel ends the recording and the voice.
+            self.session.hush()
+            if self.session.state == "listening":
+                from argus import voice
+                voice.command(self.session, "mic_cancel")
 
     def run(self, path: str) -> None:
         if os.path.exists(path):

@@ -1,0 +1,11 @@
+keyring==25.7.0
+mss==10.2.0
+numpy==2.5.5
+pillow==13.0.0
+piper-tts==1.9.2
+playwright==1.66.1
+pytest==9.2.0
+python-docx==1.2.0
+python-xlib==0.33
+SecretStorage==3.5.0
+youtube-transcript-api==1.2.6

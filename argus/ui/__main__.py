@@ -273,7 +273,8 @@ class App:
             self.act("answer", None)
         elif state == "listening":
             self.client.send(cmd="mic_cancel")
-        elif self.view["busy"]:
+        elif self.view["busy"] or self.view.get("speaking"):
+            self.view["speaking"] = False
             self.client.send(cmd="stop")
         elif self.entry.get():
             self.entry.delete(0, "end")

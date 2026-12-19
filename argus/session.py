@@ -31,6 +31,7 @@ class Session:
         self._answers: queue.Queue[tuple[str, Any]] = queue.Queue()
         self._question_id = ""
         self._worker: threading.Thread | None = None
+        self.mouth: Any = None  # An argus.voice.Mouth while a reply is read aloud.
 
     # ---- panel view -------------------------------------------------------------------------------------------
     def view(self) -> dict[str, Any]:
@@ -40,7 +41,7 @@ class Session:
                 "model": name.replace(":", "-"), "quant": "q4", "ram": ram_text(),
                 "online": self.state in ("web", "escalate"),
                 "corner": self.cfg["ui"]["corner"], "reduce_motion": self.cfg["ui"]["reduce_motion"],
-                "voice": self.cfg["voice"]["input"]}
+                "voice": self.cfg["voice"]["input"], "speaking": bool(self.mouth and self.mouth.speaking)}
 
     def show(self, state: str, **data: Any) -> None:
         with self._lock:
@@ -53,7 +54,9 @@ class Session:
         self.emit({"ev": "view", "view": self.view()})
 
     def token(self, text: str) -> None:
-        """Append streamed text to the current Argus message."""
+        """Append streamed text to the current Argus message, and read it aloud when spoken replies are on."""
+        if self.mouth:
+            self.mouth.add(text)
         with self._lock:
             if not self.messages or self.messages[-1]["role"] != "assistant":
                 self.messages.append({"role": "assistant", "text": "", "time": time.strftime("%H:%M")})
@@ -98,9 +101,19 @@ class Session:
         self._worker.start()
         return True
 
+    def hush(self) -> None:
+        """Stop reading aloud."""
+        if self.mouth:
+            self.mouth.stop()
+            self.mouth = None
+
     def _run(self, text: str) -> None:
         final, error = "", ""
+        self.hush()
         try:
+            if self.cfg["voice"]["replies"]:
+                from argus import voice
+                self.mouth = voice.Mouth()  # Started now, so the voice is loaded when the first sentence is ready.
             final = agent.run(self, text)
         except Stopped:
             error = "stopped."
@@ -109,6 +122,8 @@ class Session:
         except Exception as failure:  # One failed request must not take the daemon down.
             self.log.exception("request failed")
             error = f"something went wrong: {failure}"
+        if self.mouth:
+            self.mouth.finish()
         with self._lock:
             self.busy = False
             if error:
@@ -125,6 +140,7 @@ class Session:
             self.finish.set()
             return
         self.stop_token.set()
+        self.hush()
         self._answers.put(("stop", None))
 
     # ---- questions to the user --------------------------------------------------------------------------------

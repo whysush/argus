@@ -26,3 +26,7 @@
 24. **Solitaire has its own player, `argus/solitaire.py`.** The vision model names each card once, pixels give the layout, and fixed rules choose the move. The language model does not choose moves: rules are faster and never illegal. Every other control task uses the general loop in `argus/tools/control.py`, where the model chooses each action from a screenshot.
 25. **Risky clicks and keys are confirmed by the program's own rules as well as by the model.** Names such as Delete, Send or Buy, closing and deleting keys, and all typing into terminals or mail and chat windows open the confirm panel.
 26. **The panel moves to the corner that covers the least of the controlled window.** In the general loop it hides for the moment of each screenshot and each action.
+27. **Speech recognition uses base.en on the CPU.** It is almost four times faster than small.en, which matters for the live transcript, and it leaves the VRAM to the language model. `stt_model = "small.en"` in the config selects the more accurate model. The whisper process ends after two minutes without use.
+28. **Piper runs in its own process for each reply.** It starts together with the language model's answer, so its load time is hidden, and STOP ends it at once. The daemon does not load its libraries.
+29. **Argus never records without showing it.** Recording ends when the panel closes or shows another view.
+30. **Downloaded models are checked by SHA-256.** The first Piper download had stopped at 7.8 of 63.2 MB without an error.

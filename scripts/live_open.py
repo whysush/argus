@@ -27,12 +27,17 @@ with Xvfb() as screen:
                                 os.path.dirname(os.path.dirname(os.path.abspath(__file__))), *files],
                                env=env, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     missing = {os.path.basename(name) for name in files}
-    for _ in range(90):
+    for _ in range(50):
         time.sleep(0.5)
         titles = subprocess.run(["wmctrl", "-l"], env=env, capture_output=True, text=True).stdout
-        missing = {name for name in missing if name not in titles}
+        # GNOME's Image Viewer shows the file name only in its header bar, so its window counts for pictures.
+        missing = {name for name in missing if name not in titles and not (name.endswith(".png") and "Image Viewer" in titles)}
         if not missing:
             break
+    shot = os.path.join(tempfile.gettempdir(), "argus-open.png")
+    subprocess.run([sys.executable, "-c", "import mss, mss.tools, sys\nwith mss.MSS() as s:\n i = s.grab(s.monitors[0])\n"
+                    " mss.tools.to_png(i.rgb, i.size, output=sys.argv[1])", shot], env=env)
+    print("screenshot:", shot)
     print(titles, "PASS" if not missing else f"FAIL: no window for {missing}")
     os.killpg(session.pid, signal.SIGTERM)
     session.wait()
