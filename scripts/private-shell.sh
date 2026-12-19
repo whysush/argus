@@ -7,7 +7,7 @@ XVFB=$(command -v Xvfb || echo "$REAL/.local/share/argus/pkgs/xvfb/usr/bin/Xvfb"
 mkfifo "$BOX/num"
 # A fixed high number, so that Xvfb can never take the number of the real display.
 N=90; while [ -e "/tmp/.X$N-lock" ] || [ -e "/tmp/.X11-unix/X$N" ]; do N=$((N + 1)); done
-"$XVFB" ":$N" -displayfd 9 -screen 0 1920x1080x24 -nolisten tcp 9>"$BOX/num" 2>/dev/null & XPID=$!
+"$XVFB" ":$N" -displayfd 9 -screen 0 1920x1080x24 -nolisten tcp -noreset 9>"$BOX/num" 2>/dev/null & XPID=$!
 read -r NUM <"$BOX/num"
 mkdir -p "$BOX/home/.local/share/gnome-shell/extensions" "$BOX/home/.local/bin" "$BOX/home/.config/argus"
 ln -s "$REAL/.local/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com" "$BOX/home/.local/share/gnome-shell/extensions/"

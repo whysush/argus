@@ -21,7 +21,7 @@ class Xvfb:
                 continue
             read, write = os.pipe()
             self.process = subprocess.Popen([binary("Xvfb", "xvfb"), f":{number}", "-displayfd", str(write), "-screen", "0",
-                                             self.size, "-nolisten", "tcp"], pass_fds=[write], stderr=subprocess.DEVNULL)
+                                             self.size, "-nolisten", "tcp", "-noreset"], pass_fds=[write], stderr=subprocess.DEVNULL)
             os.close(write)
             with os.fdopen(read) as handle:
                 ready = handle.readline().strip()
