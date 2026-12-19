@@ -52,7 +52,20 @@ def field_rect(argument: str | None) -> Rect:
     return Rect(screen.x + screen.w - 364 - FIELD_W, screen.y + screen.h - BAR + (BAR - FIELD_H) // 2, FIELD_W, FIELD_H)
 
 
-def panel_rect(field: Rect, corner: str) -> Rect:
+def panel_rect(field: Rect, corner: str, window: list[int] | None = None) -> Rect:
+    """The panel's place. While Argus controls `window` (x, y, w, h), the corner that covers the least of it is used."""
+    if not window:
+        return corner_rect(field, corner)
+
+    def covered(name: str) -> int:
+        at = corner_rect(field, name)
+        wide = min(at.x + at.w, window[0] + window[2]) - max(at.x, window[0])
+        high = min(at.y + at.h, window[1] + window[3]) - max(at.y, window[1])
+        return max(0, wide) * max(0, high)
+    return corner_rect(field, min([corner, "br", "bl", "tr", "tl"], key=covered))
+
+
+def corner_rect(field: Rect, corner: str) -> Rect:
     """'br' puts the panel above the field with equal right edges. The other corners use the same display's edges."""
     screen = next((m for m in monitors() if m.x <= field.x < m.x + m.w and m.y <= field.y < m.y + m.h), monitors()[0])
     bar_top = field.y - (BAR - FIELD_H) // 2

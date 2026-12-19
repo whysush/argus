@@ -79,7 +79,7 @@ class App:
         self.dirty = False
         self.overflow = panel.draw(self.panel_paint, self.view, self.blink, self.scroll, ram_text())
         self.scroll = min(self.scroll, self.overflow)
-        at = panel_rect(self.field_at, self.view["corner"])
+        at = panel_rect(self.field_at, self.view["corner"], self.view["data"].get("window"))
         self.panel_win.geometry(f"+{at.x}+{at.y}")
         field.draw(self.field_paint, self.view)
         self.place_entry()
@@ -158,11 +158,14 @@ class App:
 
     # ---- input ------------------------------------------------------------------------------------------------
     def focus(self) -> None:
-        """Take the keyboard. GNOME may take it back while the overview or a menu closes, so ask again shortly after."""
+        """Take the keyboard. GNOME may take it back while the overview or a menu closes, so ask again shortly after.
+        During device control the keyboard belongs to the controlled window."""
         for delay in (1, 150, 400):
             self.root.after(delay, self.grab_focus)
 
     def grab_focus(self) -> None:
+        if self.view["state"] == "control":
+            return
         question = self.view["state"] in ("confirm", "escalate")
         if field.accepts_text(self.view) or self.hidden:
             self.keyboard.give(self.field_win)

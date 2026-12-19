@@ -135,6 +135,7 @@ class Session:
         self.stop_token.check()  # STOP may have been pressed before the question opened.
         question_id = f"{state}-{time.monotonic_ns()}"
         self._question_id = question_id
+        before, before_data = self.state, self.data  # During device control the control view comes back afterwards.
         self.show(state, id=question_id, **data)
         self.ensure_ui()
         try:
@@ -145,7 +146,10 @@ class Session:
                     return value
         finally:
             self._question_id = ""
-            self.show("thinking", started=time.time())
+            if before == "control":
+                self.show(before, **before_data)
+            else:
+                self.show("thinking", started=time.time())
 
     def reply(self, question_id: str, value: Any) -> bool:
         """Deliver the user's answer. It counts only for the question that is open now."""

@@ -30,6 +30,11 @@ def active_window() -> dict[str, Any]:
 
 def grab(whole: bool = False) -> "Image":
     """Screenshot of the display that shows the focused window, or of all displays."""
+    return grab_at(whole)[0]
+
+
+def grab_at(whole: bool = False) -> tuple["Image", int, int]:
+    """The screenshot and the desktop position of its top left pixel."""
     import mss
     from PIL import Image
     with mss.MSS() as shot:
@@ -40,7 +45,7 @@ def grab(whole: bool = False) -> "Image":
             box = next((m for m in shot.monitors[1:] if m["left"] <= x < m["left"] + m["width"]
                         and m["top"] <= y < m["top"] + m["height"]), box)
         raw = shot.grab(box)
-        return Image.frombytes("RGB", raw.size, raw.rgb)
+        return Image.frombytes("RGB", raw.size, raw.rgb), box["left"], box["top"]
 
 
 def encode(image: "Image", edge: int) -> str:

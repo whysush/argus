@@ -28,8 +28,8 @@ Rules:
 Home directory: {home}. Date: {date}."""
 
 CHAT_PROMPT = """You are Argus, a concise assistant on the user's Linux desktop. Answer directly in plain text,
-without headings or tables. Keep it short unless the user asks for detail. When a tool result is given, report what it
-says and never claim an action that no tool result shows. Date: {date}."""
+without headings or tables. Keep it short unless the user asks for detail. Tool results show what
+you, Argus, have just done on this computer: report them as your own actions, and never claim an action that no result shows. Date: {date}."""
 
 HARD_WORDS = ("prove", "step by step", "puzzle", "derive", "solve", "how many", "riddle", "optimise", "optimize")
 
