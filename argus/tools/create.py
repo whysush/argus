@@ -36,24 +36,28 @@ def show_card(session: "Session", path: Path, message: str) -> None:
 
 def create_document(session: "Session", args: dict[str, Any]) -> Result:
     import docx
-    text = session.client.complete([
-        {"role": "system", "content": "Write the document the user asks for. Line 1 is the title. Then write paragraphs "
-         "separated by blank lines. Start a section heading with '## '. No other Markdown and no comments about the task."},
-        {"role": "user", "content": args["instructions"]}], temperature=0.7, max_tokens=2500, stop=session.stop_token)
-    blocks = [b.strip() for b in re.split(r"\n\s*\n|\n(?=## )", text.strip()) if b.strip()]
-    title = re.sub(r"^#+\s*|\*\*", "", blocks[0].split("\n")[0])
+    text = {"type": "string"}
+    part = {"type": "object", "required": ["heading", "text"], "properties": {"heading": text, "text": text}}
+    schema = {"type": "object", "required": ["title", "parts"], "properties": {
+        "title": {"type": "string", "maxLength": 90}, "parts": {"type": "array", "minItems": 1, "maxItems": 12, "items": part}}}
+    written = json.loads(session.client.complete([
+        {"role": "system", "content": "Write the document the user asks for, complete and well developed (an essay has about "
+         "500 words unless the user says otherwise). title: a short title. parts: the text in order. heading: a short section "
+         "heading, or an empty string for a letter or story. text: plain paragraphs separated by a blank line, no Markdown."},
+        {"role": "user", "content": args["instructions"]}], schema=schema, temperature=0.7, max_tokens=3000,
+        stop=session.stop_token))
     document = docx.Document()
-    document.add_heading(title, 0)
-    for block in ["\n".join(blocks[0].split("\n")[1:]), *blocks[1:]]:
-        if block.startswith("#"):
-            heading, _, rest = block.partition("\n")
-            document.add_heading(heading.lstrip("# "), 1)
-            block = rest
-        if block.strip():
-            document.add_paragraph(block.replace("**", "").strip())
+    document.add_heading(written["title"], 0)
+    count = 0
+    for section in written["parts"]:
+        if section["heading"].strip():
+            document.add_heading(section["heading"].strip(), 1)
+        for paragraph in re.split(r"\n\s*\n", section["text"]):
+            if paragraph.strip():
+                document.add_paragraph(paragraph.replace("**", "").strip())
+                count += len(paragraph.split())
     path = free_path(args["name"], ".docx")
     document.save(str(path))
-    count = len(text.split())
     show_card(session, path, f"done. {count} words, saved to {short(path.parent)}.")
     return Result(f"created {short(path)} with {count} words.", final=True)
 
@@ -63,12 +67,22 @@ POSTER = """<!doctype html><meta charset="utf-8"><style>
 * {{ box-sizing: border-box; margin: 0 }}
 body {{ width: 1080px; height: 1440px; background: #000; color: #fff; padding: 84px; display: flex; flex-direction: column;
   font-family: "JetBrainsMono Nerd Font", "JetBrains Mono", monospace; -webkit-print-color-adjust: exact }}
-h1 {{ font-size: {headline_size}px; line-height: 1.04; font-weight: 700; letter-spacing: -2px; overflow-wrap: break-word }}
-.sub {{ font-size: 34px; line-height: 1.4; margin-top: 36px }}
+h1 {{ font-size: 60px; line-height: 1.04; font-weight: 700; letter-spacing: -2px }}
+.sub {{ font-size: calc(34px * var(--grow, 1)); line-height: 1.35; margin-top: 44px }}
 ul {{ list-style: none; padding: 0; margin-top: auto }}
-li {{ font-size: 31px; line-height: 1.35; padding: 24px 0; border-top: 2px solid #fff }}
-.foot {{ background: #fff; color: #000; font-size: 29px; font-weight: 700; padding: 24px 28px; margin-top: 26px }}
+li {{ font-size: calc(31px * var(--grow, 1)); line-height: 1.35; padding: 24px 0; border-top: 2px solid #fff }}
+.foot {{ background: #fff; color: #000; font-size: calc(29px * var(--grow, 1)); font-weight: 700; padding: 24px 28px; margin-top: 26px }}
 </style><h1>{headline}</h1><div class="sub">{subtitle}</div><ul>{points}</ul><div class="foot">{footer}</div>"""
+
+# First the headline, then the other text grows until the page is full. Nothing may leave the page or be cut off.
+FIT = """() => {
+  const all = [...document.querySelectorAll('h1,.sub,li,.foot')], list = document.querySelector('ul');
+  const fits = () => all.every(e => e.scrollWidth <= e.clientWidth + 1) && document.body.scrollHeight <= 1440 &&
+    list.getBoundingClientRect().top - document.querySelector('.sub').getBoundingClientRect().bottom >= 70;
+  const grow = (from, to, step, set) => { for (let v = from; v <= to; v += step) { set(v); if (!fits()) { set(v - step); return } } };
+  grow(60, 210, 3, v => document.querySelector('h1').style.fontSize = v + 'px');
+  grow(1, 1.7, 0.05, v => document.body.style.setProperty('--grow', v));
+}"""
 
 
 def create_poster(session: "Session", args: dict[str, Any]) -> Result:
@@ -85,7 +99,6 @@ def create_poster(session: "Session", args: dict[str, Any]) -> Result:
     copy = json.loads(raw)
     page_html = POSTER.format(headline=html.escape(copy["headline"]), subtitle=html.escape(copy["subtitle"]),
                               footer=html.escape(copy["footer"]),
-                              headline_size=120 if len(copy["headline"]) < 26 else 88,
                               points="".join(f"<li>{html.escape(p)}</li>" for p in copy["points"]))
     path = free_path(args["name"], ".png")
 
@@ -93,6 +106,7 @@ def create_poster(session: "Session", args: dict[str, Any]) -> Result:
         page = await context.new_page()
         await page.set_viewport_size({"width": 1080, "height": 1440})
         await page.set_content(page_html)
+        await page.evaluate(FIT)
         await page.screenshot(path=str(path))
         await page.pdf(path=str(path.with_suffix(".pdf")), prefer_css_page_size=True, print_background=True)
     browser.run(job, session.stop_token)
