@@ -21,3 +21,5 @@
 19. **Clicks over the bar** always go to GNOME Shell, not to windows above it. The field window therefore lets clicks through, and the extension sends them to the UI process.
 20. **`a` (allow once) needs a 0.6 s pause before it,** so that typing a sentence when a question appears cannot allow an action.
 21. **Web search uses Wikipedia, Google News RSS and Stack Overflow.** DuckDuckGo, Brave, Mojeek and Startpage show a CAPTCHA or refuse automated browsers, and Bing returns unrelated results to them. Argus does not try to get around that. Setting `searx_url` in the config switches to a SearXNG server for full web search.
+22. **The model server's prompt cache is off and its memory is capped at 4 GB.** llama-server keeps old prompts in system RAM, up to 8 GB by default. On 2026-12-20 at 01:20 this reached 6.7 GB during a video summary and the kernel ended the model server. With `LLAMA_ARG_CACHE_RAM=0` the same task peaks at 492 MB. `OOMScoreAdjust=900` makes the model server the first process to go if memory ever runs out.
+23. **A video link never leads to watching the screen.** When the captions of a linked video cannot be read, Argus says so.

@@ -13,6 +13,13 @@ Environment=OLLAMA_FLASH_ATTENTION=1
 Environment=OLLAMA_KV_CACHE_TYPE=q8_0
 Environment=OLLAMA_MAX_LOADED_MODELS=1
 Environment=OLLAMA_NUM_PARALLEL=1
+# llama-server keeps old prompts in system RAM, up to 8 GB by default and about 110 MB per prompt. On this 16 GB machine
+# that filled the RAM during a video summary. Argus sends short prompts, so the cache is off.
+Environment=LLAMA_ARG_CACHE_RAM=0
+Environment=LLAMA_ARG_CTX_CHECKPOINTS=2
+# Safety net: a hard limit, and the first choice of the kernel if memory ever runs out.
+MemoryMax=4G
+OOMScoreAdjust=900
 UnsetEnvironment=LD_LIBRARY_PATH PYTHONPATH
 Restart=on-failure
 RestartSec=3
