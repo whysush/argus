@@ -4,7 +4,7 @@ The taskbar field appears after the next login, because GNOME loads new extensio
 
 | Command | Expected | Failure looks like |
 |---|---|---|
-| `scripts/test.sh tests/test_phase2.py` | `PASS ... 11 passed` | `FAIL` and the traceback |
+| `scripts/test.sh tests/test_phase2.py` | `PASS ... 12 passed` | `FAIL` and the traceback |
 | `cd ~/argus && env -u PYTHONPATH .venv/bin/python scripts/gallery.py` then open `docs/screens/all.png` | 11 black-and-white panels that match the design PDF | missing states or colours |
 | Press Ctrl+Space, type a question, press Enter | the answer streams into the panel | nothing opens: run `argus ui` in a terminal and read the message |
 | Click the field in the taskbar, then click its ● cell | the panel opens, then closes | no field after login: `gnome-extensions info argus-field@local` |

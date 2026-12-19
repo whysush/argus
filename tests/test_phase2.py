@@ -80,6 +80,24 @@ def test_typed_question_is_answered(ui):
     assert daemon.session.messages[0]["text"] == "what is a mutex"
 
 
+def test_the_ui_starts_every_time_under_load(display):
+    """The UI once ended at start-up when the X server was busy, so start many at the same time."""
+    outputs = []
+    for _ in range(3):
+        started = [subprocess.Popen([sys.executable, "-c", "import argus.ui.__main__ as m, argus.ui.edge as e, tkinter as tk\n"
+                                     "from argus.ui.xfocus import KeyboardFocus, survive_x_errors\nsurvive_x_errors()\n"
+                                     "root = tk.Tk(); w = tk.Toplevel(root); w.overrideredirect(True)\n"
+                                     "f = KeyboardFocus(); e.ClickThrough().apply(w); f.give(w)\n"
+                                     "f.x11.XQueryTree.restype = None\n"
+                                     "from argus.ui import xfocus; i = w.winfo_id(); w.destroy(); root.update()\n"
+                                     "import ctypes; a, b, n = ctypes.c_ulong(), ctypes.c_ulong(), ctypes.c_uint()\n"
+                                     "c = ctypes.POINTER(ctypes.c_ulong)()\n"
+                                     "f.x11.XQueryTree(f.display, i, *map(ctypes.byref, (a, b, c, n)))\n"
+                                     "print('alive')"], cwd=ROOT, stdout=subprocess.PIPE, text=True) for _ in range(8)]
+        outputs += [process.communicate(timeout=30)[0].strip() for process in started]
+    assert outputs == ["alive"] * 24
+
+
 @pytest.mark.parametrize("key,made", [("Return", False), ("Escape", False), ("a", True)])
 def test_confirm_keys(ui, box, key, made):
     target = box / "made"

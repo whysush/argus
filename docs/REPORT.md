@@ -1,6 +1,6 @@
 # Argus: final report
 
-Built on 2026-12-20. All ten phases are done and all 103 tests pass. Everything runs locally except web search, downloads and, after you press "Send", a cloud model.
+Built on 2026-12-20. All ten phases are done and all 104 tests pass. Everything runs locally except web search, downloads and, after you press "Send", a cloud model.
 
 **Do this first: log out and back in.** The taskbar field then appears, and a system file that one of my tests removed comes back (section 3).
 
@@ -11,7 +11,7 @@ Argus opens with Ctrl+Space or `argus ui`. Two presses of Escape, `argus stop` o
 | Feature | Checked with | Details |
 |---|---|---|
 | Daemon, chat, command line | 9 tests, real model | [phase 1](verify/phase-1.md) |
-| Taskbar field and panel with all 11 states | 11 tests, private GNOME Shell | [phase 2](verify/phase-2.md) |
+| Taskbar field and panel with all 11 states | 12 tests, private GNOME Shell | [phase 2](verify/phase-2.md) |
 | Open apps, search files by name and content | 10 tests, real search | [phase 3](verify/phase-3.md) |
 | Web answers with sources | 4 tests, real searches | [phase 4](verify/phase-4.md) |
 | Questions about the screen, video summaries | 9 tests, a real YouTube video | [phase 5](verify/phase-5.md) |

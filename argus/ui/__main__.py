@@ -15,7 +15,7 @@ from argus.client import DaemonClient
 from argus.ui import edge, field, panel
 from argus.ui.paint import BLACK, WHITE, Painter, FAMILY
 from argus.ui.place import field_rect, panel_rect, position_file
-from argus.ui.xfocus import KeyboardFocus
+from argus.ui.xfocus import KeyboardFocus, survive_x_errors
 from argus.util import ram_text
 
 BLINK_MS = 530
@@ -28,6 +28,7 @@ class App:
                                      "quant": "", "online": False, "corner": "br", "reduce_motion": False, "voice": False}
         self.last_key = self.question_at = 0.0
         self.blink, self.scroll, self.overflow, self.hidden, self.dirty = True, 0, 0, False, False
+        survive_x_errors()
         self.root = tk.Tk(className="argus")
         self.root.withdraw()
         self.field_at = field_rect(position)
