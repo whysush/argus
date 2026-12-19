@@ -1,0 +1,15 @@
+[Unit]
+Description=Argus daemon (local-first desktop assistant)
+Wants=argus-ollama.service
+After=argus-ollama.service
+
+[Service]
+ExecStart=%h/argus/.venv/bin/python -m argus.daemon
+WorkingDirectory=%h/argus
+UnsetEnvironment=PYTHONPATH LD_LIBRARY_PATH
+Environment=PYTHONNOUSERSITE=1 MALLOC_ARENA_MAX=2
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target
