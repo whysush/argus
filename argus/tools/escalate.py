@@ -29,7 +29,7 @@ def escalate(session: "Session", args: dict[str, Any]) -> Result:
     if not choice:
         return Result("the user chose to keep this local. answer it yourself as well as you can.", ok=False)
     try:
-        reply = cloud.send(choice, text, session.cfg["cloud"])
+        reply = cloud.send(choice, text, session.cfg["cloud"], session.stop_token)
     except ValueError as error:
         return Result(str(error), ok=False)
     session.token(f"{reply}\n\n(answered by {cloud.PROVIDERS[choice]})")

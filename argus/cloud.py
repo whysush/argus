@@ -4,8 +4,12 @@ from __future__ import annotations
 
 import http.client
 import json
-from typing import Any
+import socket
+from typing import Any, TYPE_CHECKING
 from urllib.parse import urlparse
+
+if TYPE_CHECKING:
+    from argus.llm import StopToken
 
 SERVICE = "argus"
 PROVIDERS = {"claude": "Claude", "chatgpt": "ChatGPT", "gemini": "Gemini"}
@@ -31,8 +35,8 @@ def key_status() -> dict[str, bool]:
     return status
 
 
-def send(provider: str, prompt: str, cfg: dict[str, Any]) -> str:
-    """POST the prompt and return the reply text."""
+def send(provider: str, prompt: str, cfg: dict[str, Any], stop: "StopToken") -> str:
+    """POST the prompt and return the reply text. STOP ends the request at once."""
     import keyring
     key = keyring.get_password(SERVICE, provider)
     if not key:
@@ -50,11 +54,18 @@ def send(provider: str, prompt: str, cfg: dict[str, Any]) -> str:
         raise ValueError("cloud addresses must use https")
     kind = http.client.HTTPSConnection if url.scheme == "https" else http.client.HTTPConnection
     connection = kind(url.hostname or "", url.port, timeout=120)
+
+    def abort() -> None:
+        if connection.sock:
+            connection.sock.shutdown(socket.SHUT_RDWR)
+    stop.on_set(abort)
     try:
+        stop.check()
         connection.request("POST", url.path, json.dumps(body), headers)
         response = connection.getresponse()
         reply = response.read()
-    except OSError as error:
+    except (OSError, http.client.HTTPException) as error:
+        stop.check()
         raise ValueError(f"{PROVIDERS[provider]} could not be reached: {error}") from None
     finally:
         connection.close()

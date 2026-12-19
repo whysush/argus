@@ -1,7 +1,7 @@
 # Progress
 
-- Done: phases 0 to 8
-- Current phase: 9 (cloud escalation, mock server only)
+- Done: phases 0 to 9
+- Current phase: 10 (eval, tuning, offline test, report)
 
 ## Open problems
 (none)
