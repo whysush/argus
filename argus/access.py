@@ -31,6 +31,11 @@ def writable(control: "Control") -> bool:
     return control.role in WRITABLE and (control.role not in ("document web", "document text", "paragraph") or "editable" in control.states)
 
 
+def is_cell(control: "Control") -> bool:
+    """A cell of a spreadsheet, which can be filled in. The rows of ordinary lists are table cells as well, but not fields."""
+    return control.role == "table cell" and ("Value" in control.interfaces or "editable" in control.states)
+
+
 class AccessError(RuntimeError):
     """The program does not answer, or does not describe its controls."""
 

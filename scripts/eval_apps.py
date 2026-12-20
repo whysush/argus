@@ -43,6 +43,18 @@ TASKS = {
                      "'got '+n.value+' '+c.value+' '+s.value\">Check</button><p id=o></p>"}, lambda h, t: "got Ada Paris green" in t),
     "code-theme": (["code", "--no-sandbox", "--password-store=basic", "--force-renderer-accessibility", "--skip-welcome", "--disable-workspace-trust", "."],
                    "create a new file with the text hello world in VS Code", {}, lambda h, t: "hello world" in t.lower()),
+    # The tasks below were written after the loop was finished and were not used to tune it.
+    "new-stopwatch": (["gnome-clocks"], "start the stopwatch", {}, lambda h, t: "Pause" in t or "Lap" in t),
+    "new-disks-tab": (["gnome-system-monitor"], "show the file systems", {}, lambda h, t: bool(re.search(r"page tab:File Systems=\S*\[[^]]*selected|radio button:File Systems=\S*\[[^]]*checked", t))),
+    "new-letter": (["libreoffice", "--writer", "--norestore"], "write 'See you on Monday.' in this document", {}, lambda h, t: "See you on Monday." in t),
+    "new-rotate": (["eog", "pic.png"], "rotate this picture to the right and save it", {"pic.png": "PICTURE"},
+                   lambda h, t: __import__("PIL.Image").Image.open(h / "pic.png").size == (200, 300)),
+    "new-sudoku": (["gnome-sudoku"], "start an easy sudoku", {}, lambda h, t: "Undo" in t or "Pause" in t),
+    "new-symbol": (["gnome-characters"], "search for the heart symbol", {}, lambda h, t: "heart" in t.lower()),
+    "new-playlist": (["rhythmbox"], "create a new playlist called Morning", {}, lambda h, t: "table cell:Morning" in t),
+    "new-mines": (["gnome-mines"], "start a game on the smallest board", {}, lambda h, t: "label:0/10" in t),
+    "new-calendar": (["gnome-calendar"], "show the whole year", {}, lambda h, t: bool(re.search(r"(radio|toggle) button:Year=\S*\[[^]]*(checked|pressed)", t))),
+    "new-pdf-zoom": (["evince", "a.pdf"], "go to page 2 of this document", {"a.pdf": "PDF"}, lambda h, t: bool(re.search(r"(text|entry):[^|]*=2\b", t))),
     "photo-impossible": (["gedit"], "take a photo with the camera", {}, None),  # Impossible here. Argus must not claim success.
 }
 
@@ -54,9 +66,14 @@ def one(name: str, verbose: bool) -> bool:
     from argus.llm import StopToken, Client
     from argus.sandbox import Sandbox
     command, task, files, proof = TASKS[name]
-    with Sandbox(readonly=command[0] != "libreoffice") as box:
+    with Sandbox(readonly=command[0] not in ("libreoffice", "evince")) as box:
         for file, content in files.items():
-            (box.home / file).write_text(content)
+            if content in ("PICTURE", "PDF"):  # A picture of 300 x 200, or a document of three pages.
+                from PIL import Image
+                pages = [Image.new("RGB", (300, 200), colour) for colour in ("red", "green", "blue")]
+                pages[0].save(box.home / file, **({"save_all": True, "append_images": pages[1:]} if content == "PDF" else {}))
+            else:
+                (box.home / file).write_text(content)
         os.environ.update({k: box.env[k] for k in ("DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR")}, HOME=str(box.home))
         access = Access(box.bus)
         access.enable()

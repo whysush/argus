@@ -148,6 +148,8 @@ def test_changes_are_described_in_plain_words():
     after = State("a.txt - gedit", "gedit", controls=[control("label", "Width", path="/3"), control("text", "Width", "2", path="/2")])
     assert operate.difference(before, after) == "the document is saved now; text 'Width' is now '2', before '1'"
     assert operate.difference(before, before) == ""
+    one, two = [State("t", "t", controls=[control("page tab", "Terminal", path=f"/{i}") for i in range(n)]) for n in (1, 2)]
+    assert operate.difference(one, two) == "there are now 2 of page tab 'Terminal', before 1"
 
 
 @pytest.mark.parametrize("task,expected", [
@@ -223,7 +225,14 @@ def test_learning_runs_in_a_process_of_its_own(monkeypatch):
 
 @pytest.mark.parametrize("evidence,good", [
     ("The text 'hello world' is present (implied by the action)", False), ("the label says 'Saved'", True), ("none", False),
-    ("text is now 'hello' and 'hello world' was typed", False), ("the window is 'Untitled-1'", True)])
+    ("text is now 'hello' and 'hello world' was typed", False), ("the window is 'Untitled-1'", True), ("it shows '1 text a contains hello'", True)])
 def test_proof_must_be_visible(evidence, good):
     history = ["1. type 'hello world' -> no visible effect", "2. press 'Save' -> appeared: label 'Saved'"]
     assert operate.proven(evidence, "write hello world in a file", history, "Window: Untitled-1\n1 text 'a' contains 'hello'") is good
+
+
+def test_a_button_is_never_written_to():
+    access = Access.__new__(Access)
+    access.refresh = lambda control: None
+    worker = operate.Operator(FakeSession([]), None, operate.Desk(access))
+    assert "not a field" in worker.run({"do": "write", "id": 1, "text": "480"}, control(name="Undo"), State("", ""))

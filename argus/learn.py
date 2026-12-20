@@ -281,9 +281,11 @@ def learn_app(app: programs.App, client: Any, model_lock: Any = _lock) -> dict[s
         return {**profile, "mode": "unread", "why": reason}
     try:
         found = read_program(app)
-        if found["mode"] == "unread" and "window" in found["why"]:
-            # LibreOffice cannot reach the hidden screen from a read-only file system. It gets an empty home and no network.
-            found = read_program(app, readonly=False)
+        if found["mode"] == "picture" or "window" in found.get("why", ""):
+            # Programs with an AppArmor profile, such as LibreOffice and Document Viewer, cannot reach the hidden screen or describe
+            # themselves from a read-only file system. The second try gives them an empty home and no network, but not that protection.
+            second = read_program(app, readonly=False)
+            found = second if second["mode"] != "unread" else found
     except Exception as error:  # One broken program must not end the whole run.
         found = {"mode": "unread", "why": f"could not be read: {str(error)[:100] or type(error).__name__}"}
     if STOPPED.is_set():

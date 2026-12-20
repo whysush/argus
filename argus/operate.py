@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, TYPE_CHECKING
 
-from argus.access import PRESSABLE, WRITABLE, Access, Control, Window, writable
+from argus.access import PRESSABLE, WRITABLE, Access, Control, Window, is_cell, writable
 from argus.config import DATA_DIR
 from argus.llm import ModelError
 from argus.registry import Result
@@ -134,6 +134,8 @@ def difference(before: State, after: State) -> str:
             extra = quick(new[key][0])
             lines.append((1 if key[0] in ("window", "dialog", "alert", "label", "statusbar") else 2,
                           f"appeared: {key[0]} {name}" + (f" with {extra[:80]!r}" if extra and key[0] != "window" else "")))
+        elif len(new[key]) != len(old[key]) and key[0] not in ("label", "static"):
+            lines.append((1, f"there are now {len(new[key])} of {key[0]} {name}, before {len(old[key])}"))
         elif [quick(v) for v in new[key]] != [quick(v) for v in old[key]]:
             now = next((quick(v) for v in new[key] if v not in old[key]), None)
             was = next((quick(v) for v in old[key] if v not in new[key]), "")
@@ -249,7 +251,10 @@ class Desk:
         if not main:
             return found
         family = [w for w in windows if w.bus == main.bus]
-        top = next((w for w in family if w.active), None) or next((w for w in family if w.title == found.title), None) or main
+        # The window that has the keyboard, by its title on the screen ("New image — Krita" for "New image"). Some programs call
+        # two of their windows active at once.
+        named = sorted((w for w in family if w.title and found.title.startswith(w.title)), key=lambda w: -len(w.title))
+        top = next(iter(named), None) or next((w for w in family if w.active), None) or main
         # Open menus and dialogs without a title are windows of their own. Other documents of the same program are left out.
         shown = [top] + [w for w in family if w is not top and (not w.title or w.active)]
         found.title, found.program = found.title or top.title, f"{top.program} {found.program}"
@@ -262,11 +267,12 @@ class Desk:
                 controls += [c for c in known if c.path not in have]
             elif time.monotonic() - began > 0.5:
                 self.menus[window.path] = [c for c in controls if c.in_menu and "showing" not in c.states]
-            if window is not top and len(controls) < 2:
-                continue
+            if window is not top and (len(controls) < 2 or (found.dialog and root_role(controls, window) in ("frame", "main window"))):
+                continue  # Empty, or the window that a dialog blocks at the moment.
+            if window is top:
+                found.dialog = root_role(controls, top) in ("dialog", "alert", "file chooser")
             found.windows.append(window)
             found.controls += controls
-        found.dialog = root_role(found.controls, top) in ("dialog", "alert")
         behind = next((w for w in family if w.title and w not in shown), None)
         if behind and found.dialog:
             # What a dialog does is often visible only in the window behind it. Its text is shown, but not offered for use.
@@ -385,6 +391,8 @@ class Operator:
         if control and not usable(control) and do in ("press", "write", "add"):
             return "this control is disabled"
         if control and do in ("write", "add"):
+            if not writable(control) and not is_cell(control) and not control.secret:
+                return f"this is a {control.role}, not a field. use press, or choose a field"
             if control.secret:
                 return "this is a password field. only the user may fill it in"
             text = act["text"].replace("\\n", "\n")
@@ -392,7 +400,7 @@ class Operator:
                 text = text.strip("\n")  # A line end in a search field would become part of the search.
             if (access.write if do == "write" else access.add)(control, text):
                 return ""
-            if control.role == "table cell" and access.select(control) and access.focus(control):
+            if is_cell(control) and access.select(control) and access.focus(control):
                 self.keyboard({"action": "type", "text": text.rstrip("\n") + "\n"})
                 return ""
             if not (self.click(control, state) or access.focus(control)):
@@ -469,7 +477,7 @@ def blind(state: State, numbered: list[Control]) -> str:
     """The fields to choose from when text would go to an unknown place. Empty when typing is fine."""
     if any(c.role == "terminal" and c.shown for c in state.controls):
         return ""
-    fields = [(n, c) for n, c in enumerate(numbered, 1) if (writable(c) or c.role == "table cell") and c.shown and usable(c)]
+    fields = [(n, c) for n, c in enumerate(numbered, 1) if (writable(c) or is_cell(c)) and c.shown and usable(c)]
     if any("focused" in c.states and not c.text for _, c in fields):
         return ""  # The keyboard is in an empty field.
     return ", ".join(f"{n} {c.role} {c.name!r}" for n, c in fields[:12])
@@ -496,7 +504,7 @@ def proven(evidence: str, task: str, history: list[str], now: str) -> bool:
     """Whether the quoted proof can really be seen. Effects count, the wording of the actions does not: typing something is no proof that
     it arrived."""
     def plain(text: str) -> str:
-        return " ".join(re.sub(r"[⏎\s]+", " ", text).lower().split())
+        return " ".join(re.sub(r"[⏎\s'\"“”‘’]+", " ", text).lower().split())  # Quotes inside a quote are often left out.
     effects = " ".join(line.partition(" -> ")[2] for line in history)
     seen, asked = plain(f"{effects} {now}"), plain(task)
     quotes = [plain(a or b or c) for a, b, c in re.findall(r"'([^']{2,120})'|\"([^\"]{2,120})\"|“([^”]{2,120})”", evidence)]
@@ -587,7 +595,7 @@ def _operate(session: "Session", operator: Operator, task: str, learn: Any, stop
     history: list[str] = []
     used: list[str] = []  # Names of the controls that had an effect, to remember the way.
     limit, number, doubts, problems, picture, wanted = session.cfg["limits"]["control_steps"], 0, 0, 0, False, ""
-    effects = 0
+    effects, checked = 0, False
     fresh: set[str] = set()
     refused: set[str] = set()
     vain: list[str] = []  # Actions without effect since the last one that had an effect.
@@ -607,8 +615,8 @@ def _operate(session: "Session", operator: Operator, task: str, learn: Any, stop
     while number < limit:
         stop.check()
         state = desk.state()
-        for _ in range(4):  # A program that has just started describes its controls a moment later.
-            if state.readable or not app or number or not desk.access:
+        for _ in range(4 if app and not number else 2):  # A new program or dialog describes its controls a moment later.
+            if state.readable or not state.windows and not app or not desk.access:
                 break
             stop.wait(0.7)
             state = desk.state()
@@ -695,8 +703,14 @@ def _operate(session: "Session", operator: Operator, task: str, learn: Any, stop
                 history.append(f"opened {other.name}" if other and bring(other, stop) else f"no program {act['text']!r} could be opened")
                 break
             control = numbered[act["id"] - 1] if 0 < act["id"] <= len(numbered) else None
-            if do == "type" and control and (writable(control) or control.role == "table cell") and control.role != "terminal":
+            if do == "type" and control and (writable(control) or is_cell(control)) and control.role != "terminal":
                 act["do"] = do = "write"  # Small models say "type" when they mean the field with this id.
+            if do == "type" and re.fullmatch(r"\s*(ctrl|alt|shift|super)(\+\w+)+(\\n|\s)*", act["text"], re.I):
+                act.update(do="key", text=act["text"].replace("\\n", "").strip())
+                do = "key"  # A shortcut, not a text.
+            if do in ("type", "write", "add") and act["text"] and not act["text"].replace("\\n", "").strip():
+                act.update(do="key", text="enter")
+                do = "key"
             if do == "type" and act["text"] not in refused and (fields := blind(state, numbered)):
                 refused.add(act["text"])  # Only once: some editors do not list the place where the text goes.
                 history.append(f"{len(history) + 1}. type {act['text'][:60]!r} -> refused, because no field was chosen. use write with one of these: {fields}. if none is right, press the right place first and type again")
@@ -720,7 +734,7 @@ def _operate(session: "Session", operator: Operator, task: str, learn: Any, stop
             session.update(steps=steps[-12:])
             history.append(f"{len(history) + 1}. {spoken(act, control)} -> {problem or change or 'no visible effect'}")
             if change and not problem:
-                effects, problems = effects + 1, 0
+                effects, problems, checked = effects + 1, 0, False
                 vain.clear()
                 used.append(line if do not in ("type", "write", "add") else f"fill in {step['target'] or 'the text'}")
             else:
@@ -732,6 +746,15 @@ def _operate(session: "Session", operator: Operator, task: str, learn: Any, stop
             state = after
             if problem or moved:  # The rest was planned for another situation.
                 break
+        if effects and problems >= 2 and not checked:
+            # Nothing happens any more. Often the task is complete, and the model did not notice.
+            checked = True
+            state = desk.state()
+            verdict = check(session, task, history, state, began)
+            if verdict["complete"]:
+                learn.remember(task, state, used)
+                return Result(f"finished: {task}. proof: {verdict['evidence']}")
+            history.append(f"not complete yet: {verdict['missing']}")
         if problems >= 8:
             return Result(f"stopped: the last actions had no effect. the task is not complete: {task}.", ok=False)
     return Result(f"stopped after {limit} steps. the task may not be complete.", ok=False)

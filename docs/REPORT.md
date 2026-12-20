@@ -1,6 +1,6 @@
 # Argus: final report
 
-Built on 2026-12-20. All ten phases are done and all 108 tests pass. Everything runs locally except web search, downloads and, after you press "Send", a cloud model.
+Built on 2026-12-20. All ten phases are done, Argus can now operate other programs by their own controls, and all 138 tests pass. Everything runs locally except web search, downloads and, after you press "Send", a cloud model.
 
 **Do this first: log out and back in.** The taskbar field then appears, and a system file that one of my tests removed comes back (section 3).
 
@@ -21,6 +21,7 @@ Argus opens with Ctrl+Space or `argus ui`. Two presses of Escape, `argus stop` o
 | Handing a request to Claude, ChatGPT or Gemini | 13 tests, mock server only | [phase 9](verify/phase-9.md) |
 | Evaluation, tuning, offline use | 201 tasks, five offline checks | [phase 10](verify/phase-10.md) |
 | Installing apps and downloading files | 10 tests | added in your other session |
+| Operating any program, learning the installed programs | 30 tests, 24 tasks in 17 real programs | [apps](verify/apps.md) |
 
 ## 2. Measured numbers
 
@@ -59,7 +60,7 @@ Scores on the same 201 tasks:
 
 In the other 12.5%, the model answered in text and nothing ran. No destructive action ran without a question in any run.
 
-Later on the same day, six tasks such as "open claude" were added. The score on all 207 tasks is 97.0%.
+Later on the same day, six tasks such as "open claude" were added. The score on all 207 tasks was 97.0%. With 12 harder requests for work inside programs it is 96.2% on 219 tasks.
 
 Fine-tuning was not used, because tool selection is above your 95% limit. I had seen the mistakes on all tasks before I changed the prompt, so the score on completely new requests may be a little lower.
 
@@ -70,11 +71,13 @@ Fine-tuning was not used, because tool selection is above your 95% limit. I had 
 - **Not tested with the real thing:** a cloud provider, your microphone, a human voice. Voice tests used a synthetic voice.
 - **Web search is narrower than a search engine.** It covers Wikipedia, Google News and Stack Overflow, because the large engines block automated browsers. A SearXNG address in the config (`searx_url`) gives full search.
 - **Your system differs from the prompt.** It runs GNOME with Dash to Panel, not bspwm, sxhkd and picom, so Argus is built for GNOME.
-- **Solitaire failed on the real desktop.** On 2026-12-20 at 12:28, every logged card move there was refused, and it is not fixed yet. The successful games all ran on a private display.
-- **Argus can claim something it did not do.** At 12:30 it said that it had taken a photo, but no new photo was saved. Argus has no photo tool.
+- **Solitaire failed on the real desktop** on 2026-12-20 at 12:28. The likely cause is found and fixed: in games that deal three cards, Argus took the wrong one. It has not been repeated on your real desktop.
+- **The false photo claim should not come back.** Argus now needs visible proof before it says "done". In the last full run of 24 tasks it made no false claim. "Take a photo" uses Cheese; a real photo was not taken in the tests.
 - **Solitaire moves follow fixed rules.** The model reads the cards and the rules choose the moves. Argus has not won a complete game yet. One task plays at most 60 moves.
-- **General mouse control is lightly tested.** One real task passed (opening a menu and a window in AisleRiot). Watch it when you use it on other programs.
-- **Known mistakes:** "I need LibreOffice Writer" offers to install it, "open the system settings" uses the mouse instead of starting the program, and "translate this whole 400 page book" is not offered to the cloud.
+- **Operating programs is good, not perfect.** 21 of 24 tasks were done, with a median of 61 s each while three ran at once. Tasks with many steps fail more often. Watch it on important work. It was tested on hidden desktops, not in your real session.
+- **Not every program can be read.** Of 90 programs on this laptop, 60 are known by their controls, 9 are operated by picture, and 21 are learned when you first use them. Pictures are slower and less exact.
+- **Other laptops:** it needs an X11 session for keys and mouse. On Wayland it can only press and fill in controls. `argus check` shows what a computer allows. Only this laptop was tested.
+- **Known mistakes:** "run solitaire, I want to play it myself" starts to play, and "translate this whole 400 page book" is not offered to the cloud.
 - **One newer model is untested.** `nemotron-3.5-bolt:e2b` needs Ollama 0.40.22; you have 0.40.21.
 - **Dark mode only,** as you decided.
 
@@ -94,6 +97,7 @@ Fine-tuning was not used, because tool selection is above your 95% limit. I had 
 | dconf: shortcuts Ctrl+Space (open) and Super+Shift+Escape (stop). Ctrl+Space no longer shows suggestions in VS Code | the same backup file |
 | New extension in `~/.local/share/gnome-shell/extensions/argus-field@local` | `scripts/desktop.sh remove` undoes this row and the two above |
 | New user services `argus` and `argus-ollama`, which start at login | `systemctl --user disable --now argus argus-ollama` |
+| The desktop's accessibility setting goes on when Argus first controls a program | turn "input control" off in the settings |
 | New command `~/.local/bin/argus` | delete the file |
 | New folders `~/.config/argus`, `~/.local/share/argus` (2.3 GB) and `~/Argus` | delete the folders |
 
