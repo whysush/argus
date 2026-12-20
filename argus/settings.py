@@ -18,7 +18,9 @@ WANTS = Path.home() / ".config/systemd/user/default.target.wants/argus.service"
 
 def settings_view(cfg: dict[str, Any]) -> dict[str, Any]:
     values = {key: cfg[section][name] for key, (section, name) in KEYS.items()}
-    return {**values, "start_on_login": WANTS.is_symlink()}
+    from argus.learn import counts
+    known = counts()
+    return {**values, "apps_known": known["known"], "apps_total": known["total"], "start_on_login": WANTS.is_symlink()}
 
 
 def installed_models(cfg: dict[str, Any]) -> list[str]:
@@ -53,4 +55,7 @@ def apply(cfg: dict[str, Any], key: str, value: Any) -> None:
     if isinstance(cfg[section][name], bool) and not isinstance(value, bool):
         raise ValueError(f"{key} must be true or false")
     cfg[section][name] = value
+    if key == "perm_input" and not value:
+        from argus.operate import disconnect
+        disconnect()
     config.save_value(section, name, value)

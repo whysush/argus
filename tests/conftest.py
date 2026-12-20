@@ -11,7 +11,8 @@ ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 _box = tempfile.mkdtemp(prefix="argus-test-")
 os.environ.update(ARGUS_CONFIG=f"{_box}/config.toml", ARGUS_DATA=f"{_box}/data", ARGUS_OUT=f"{_box}/out",
-                  ARGUS_SOCKET=f"{_box}/argus.sock", ARGUS_NO_UI="1")
+                  ARGUS_SOCKET=f"{_box}/argus.sock", ARGUS_NO_UI="1",
+                  DBUS_SESSION_BUS_ADDRESS="unix:path=/nonexistent/bus")  # No test may reach the user's programs.
 
 import pytest  # noqa: E402
 

@@ -16,3 +16,8 @@ chmod +x "$HOME/.local/bin/argus"
 systemctl --user daemon-reload
 systemctl --user enable --now argus-ollama.service argus.service
 echo "argus installed"
+"$HOME/.local/bin/argus" check
+if [ "${1:-}" != "--no-learn" ]; then
+    echo "argus now learns your programs on a hidden desktop. you can keep working. ctrl+c stops it, and 'argus learn' continues later."
+    "$HOME/.local/bin/argus" learn || true
+fi

@@ -109,4 +109,5 @@ def socket_path() -> str:
 def binary(name: str, package: str) -> str:
     """Prefer a system binary; otherwise use the copy unpacked in ~/.local/share/argus/pkgs/<package>."""
     import shutil
-    return shutil.which(name) or str(PKG_DIR / package / "usr/bin" / name)
+    other = {"fdfind": "fd"}.get(name, name)  # Debian calls fd "fdfind". Other systems do not.
+    return shutil.which(name) or shutil.which(other) or str(PKG_DIR / package / "usr/bin" / name)

@@ -55,10 +55,11 @@ class Board:
     row: int = field(default=0, compare=False)      # Top of the stock row.
     tableau: int = field(default=0, compare=False)  # Top of the seven columns.
     size: tuple[int, int] = field(default=(0, 0), compare=False)
+    waste_left: int = field(default=0, compare=False)  # The playable card of the waste. It lies further right in a fan of three.
 
     def slot(self, number: int) -> tuple[int, int]:
         """Top left corner of a place in the stock row: 0 stock, 1 waste, 3 to 6 foundations."""
-        return self.lefts[number], self.row
+        return self.waste_left if number == 1 and self.waste_left else self.lefts[number], self.row
 
 
 # ---- rules --------------------------------------------------------------------------------------------------------
@@ -264,11 +265,16 @@ class Reader:
             raise BoardError("no card was found in the top row")
         h = edges[0][-1] - edges[0][0] + 2
 
+        # In games that deal three cards, the waste is a fan. Only the last card, at the right end, can be played.
+        fan = numpy.flatnonzero((~cloth[row:row + h, xs[1]:xs[3] - 4]).mean(axis=0) > .5)
+        waste_x = max(xs[1], xs[1] + int(fan[-1]) + 1 - w) if len(fan) else xs[1]
+
         def single(number: int) -> Card | None:
-            found = lines(xs[number], row, tableau - 2)
-            if len(found) < 2 or not face_up(xs[number], found[0]):
+            x = waste_x if number == 1 else xs[number]
+            found = lines(x, row, tableau - 2)
+            if len(found) < 2 or not face_up(x, found[0]):
                 return None
-            return self.name(image, xs[number], found[0], w, h, h, [])
+            return self.name(image, x, found[0], w, h, h, [])
 
         columns: list[list[Card | None]] = []
         tops: list[list[int]] = []
@@ -290,7 +296,7 @@ class Reader:
         if len(visible_cards) != len(set(visible_cards)):
             raise BoardError("the same card was read twice")
         return Board(columns, foundations, waste, stock, tops,
-                     [origin[0] + x for x in xs], origin[1] + row, origin[1] + tableau, (w, h))
+                     [origin[0] + x for x in xs], origin[1] + row, origin[1] + tableau, (w, h), origin[0] + waste_x)
 
 
 # ---- playing -------------------------------------------------------------------------------------------------------

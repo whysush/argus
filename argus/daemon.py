@@ -42,6 +42,7 @@ class Daemon:
         self._lock = threading.Lock()
         self.session = Session(cfg, registry or build_registry(), self.broadcast, self.ensure_ui)
         self._ui: subprocess.Popen[bytes] | None = None
+        self._learn: subprocess.Popen[bytes] | None = None
 
     def broadcast(self, message: dict[str, Any]) -> None:
         with self._lock:
@@ -63,6 +64,33 @@ class Daemon:
             return
         self._ui = subprocess.Popen([sys.executable, "-m", "argus.ui"], start_new_session=True,
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def learning(self) -> bool:
+        return bool(self._learn and self._learn.poll() is None)
+
+    def learn(self, on: bool) -> None:
+        """Start or stop learning the installed programs, in a process of its own. The settings view shows the progress."""
+        if not on and self._learn:
+            self._learn.terminate()
+            self._learn.wait(10)
+        elif on and not self.learning():
+            self._learn = subprocess.Popen([sys.executable, "-m", "argus.learn"], start_new_session=True,
+                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            threading.Thread(target=self._watch_learning, args=(self._learn,), daemon=True).start()
+        if self.session.state == "settings":
+            self.session.update(learning=self.learning())
+
+    def _watch_learning(self, process: "subprocess.Popen[bytes]") -> None:
+        from argus.learn import counts
+        while True:
+            try:
+                process.wait(4)
+            except subprocess.TimeoutExpired:
+                pass
+            if self.session.state == "settings":
+                self.session.update(learning=self.learning(), apps_known=counts()["known"])
+            if process.poll() is not None:
+                return
 
     def handle(self, connection: Connection, message: dict[str, Any]) -> None:
         """Run one command from a client."""
@@ -99,12 +127,14 @@ class Daemon:
         elif command == "settings":
             if not session.busy:
                 from argus.settings import settings_view
-                session.show("settings", **settings_view(self.cfg))
+                session.show("settings", **settings_view(self.cfg), learning=self.learning())
+        elif command == "learn":
+            self.learn(bool(message.get("value", True)))
         elif command == "set":
             from argus.settings import apply, settings_view
             apply(self.cfg, str(message.get("key", "")), message.get("value"))
             if session.state == "settings":
-                session.show("settings", **settings_view(self.cfg))
+                session.show("settings", **settings_view(self.cfg), learning=self.learning())
         elif command in ("open", "reveal"):
             from argus.tools.files import open_path
             open_path(str(message.get("path", "")), reveal=command == "reveal")

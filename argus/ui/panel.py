@@ -324,6 +324,15 @@ def settings(p: Painter, data: dict[str, Any]) -> None:
     toggle(p, 418, "input control", "perm_input", data, "confirm risky")
     toggle(p, 446, "file access", "perm_files", data, "~/ only")
     toggle(p, 474, "web", "perm_web", data)
+    p.rule(M, 496, INNER)
+    p.text(M, 516, "learned apps")
+    p.text(290, 516, f"{data.get('apps_known', 0)} of {data.get('apps_total', 0)}", 11, anchor="e")
+    if data.get("learning"):
+        p.fill(302, 505, 62, 22)
+    else:
+        p.box(302, 505, 62, 22)
+    p.text(333, 516, "STOP" if data.get("learning") else "LEARN", 10, True, BLACK if data.get("learning") else WHITE, "center")
+    p.hit(302, 503, 62, 26, ("learn", "", not data.get("learning")))
 
 
 def draw(p: Painter, view: dict[str, Any], blink: bool, scroll: int, ram: str) -> int:

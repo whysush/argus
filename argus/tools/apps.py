@@ -6,6 +6,7 @@ import difflib
 import os
 import re
 import shlex
+import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -95,6 +96,25 @@ def launch_command(app: App) -> list[str]:
     return [part for part in shlex.split(app.command) if not re.fullmatch(r"%[a-zA-Z]|@@u?", part)]
 
 
+def is_chromium(command: list[str]) -> bool:
+    """Chromium and Electron programs describe their controls only when a start option asks for it."""
+    path = shutil.which(command[0]) if command else None
+    if not path or Path(path).resolve() == Path("/usr/bin/snap"):
+        return False
+    folder = Path(path).resolve().parent
+    return any((place / "icudtl.dat").exists() and (place / "resources.pak").exists() for place in (folder, folder.parent))
+
+
+def launch(app: App) -> "subprocess.Popen[bytes]":
+    """Start a program so that Argus can read its controls. Argus's own Python variables must not leak into it."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "ARGUS"))}
+    env.update(QT_LINUX_ACCESSIBILITY_ALWAYS_ON="1", GNOME_ACCESSIBILITY="1")
+    command = launch_command(app)
+    if is_chromium(command):
+        command.append("--force-renderer-accessibility")
+    return subprocess.Popen(command, start_new_session=True, env=env, cwd=HOME, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def open_app(session: "Session", args: dict[str, Any]) -> Result:
     # Argus's own Python variables must not leak into other programs.
     env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "ARGUS"))}
@@ -105,8 +125,7 @@ def open_app(session: "Session", args: dict[str, Any]) -> Result:
     app = find_app(args["name"])
     if not app:
         return Result(f"no installed application matches '{args['name']}'.", ok=False)
-    subprocess.Popen(launch_command(app), start_new_session=True, env=env, cwd=HOME,
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    launch(app)
     return Result(f"opened {app.name}.")
 
 

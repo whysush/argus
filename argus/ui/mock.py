@@ -58,7 +58,7 @@ def views() -> dict[str, dict[str, Any]]:
                           "reason": "refactoring 3 files in ~/argus/agent (1,840 lines) needs more context than the local "
                                     "model's 32k window.",
                           "sends": "sends: prompt + 3 files (61 KB). nothing leaves this machine until you choose."}),
-        "settings": ([], {"model": "qwen3.5:4b", "cloud": True, "voice_input": True, "spoken_replies": False,
+        "settings": ([], {"model": "qwen3.5:4b", "apps_known": 64, "apps_total": 90, "learning": False, "cloud": True, "voice_input": True, "spoken_replies": False,
                           "corner": "br", "start_on_login": True, "perm_screen": True, "perm_input": True,
                           "perm_files": True, "perm_web": False})}
     return {state: {"state": state, "messages": messages, "data": data, "busy": False, "model": "qwen3.5-4b",

@@ -227,6 +227,8 @@ class App:
             self.client.send(cmd="stop")
         elif name == "set":
             self.client.send(cmd="set", key=values[0], value=values[1])
+        elif name == "learn":
+            self.client.send(cmd="learn", value=values[1])
         elif name in ("open", "reveal"):
             self.client.send(cmd=name, path=values[0])
         elif name == "answer":

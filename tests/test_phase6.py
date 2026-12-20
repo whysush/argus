@@ -162,8 +162,9 @@ def control_call(task="press the button"):
 @pytest.mark.parametrize("allow", [False, True])
 def test_risky_click_waits_for_permission(display, server, allow):
     replies = [control_call(), json.dumps(step(target="Delete all")), json.dumps(step("done")),
+               json.dumps({"evidence": "it is gone", "complete": True, "missing": ""}),
                json.dumps({"tool": "answer", "args": {}}), "ok."]
-    start(replies if allow else [replies[0], replies[1], replies[3], replies[4]])
+    start(replies if allow else [replies[0], replies[1], replies[4], replies[5]])
     from Xlib.ext import xtest
     xtest.fake_input(server, X.MotionNotify, x=5, y=5)
     server.sync()

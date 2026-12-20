@@ -5,7 +5,6 @@ import json
 import re
 import shutil
 import subprocess
-import time
 from typing import Any, TYPE_CHECKING
 
 from argus.llm import ModelError
@@ -55,7 +54,8 @@ def is_risky(step: dict[str, Any], title: str, program: str) -> bool:
     action, text = step["action"], step["text"].strip().lower().replace(" ", "")
     if action in ("scroll_down", "scroll_up", "done", "fail"):
         return False
-    if step["risky"] or RISKY_WORDS.search(step["target"]):
+    opens = step.get("role") in ("menu", "page tab", "combo box") or step["target"].rstrip("' ").endswith(("…", "..."))
+    if step["risky"] or (RISKY_WORDS.search(step["target"]) and not opens):
         return True
     if action == "key" and text in RISKY_KEYS:
         return True
@@ -94,47 +94,30 @@ def perform(hands: "Hands", step: dict[str, Any], x: int, y: int) -> None:
         hands.scroll(5 if action == "scroll_down" else -5)
 
 
-def operate(session: "Session", hands: "Hands", task: str) -> Result:
-    """The general loop. Every step has a time limit, and the whole task has a step budget."""
+def look_step(session: "Session", task: str, history: list[str]) -> tuple[dict[str, Any], int, int]:
+    """Choose one action from a picture of the screen. Used for programs that do not describe their controls."""
     from argus.tools.screen import encode, grab_at
-    steps: list[dict[str, Any]] = []
-    history: list[str] = []
-    limit = session.cfg["limits"]["control_steps"]
-    session.show("control", task=task, detail="looking at the screen", steps=steps, started=time.time())
-    for number in range(1, limit + 1):
-        session.stop_token.check()
-        with session.panel_hidden():
-            image, left, top = grab_at()
-        raw = session.client.complete([
-            {"role": "system", "content": PROMPT},
-            {"role": "user", "content": f"Task: {task}\nActions so far:\n" + ("\n".join(history[-8:]) or "none"),
-             "images": [encode(image, session.cfg["model"]["image_edge"])]}],
-            schema=ACTION_SCHEMA, max_tokens=700, temperature=0.0, stop=session.stop_token,
-            timeout=session.cfg["limits"]["step_timeout"])
-        try:
-            step = json.loads(raw)
-        except ValueError as error:
-            raise ModelError("the model returned an incomplete action") from error
-        if step["action"] in ("done", "fail"):
-            good = step["action"] == "done"
-            return Result(f"{'finished' if good else 'could not finish'}: {task}. {step['seen']}", ok=good)
-        line = describe(step)
-        if history[-3:] == [line] * 3:
-            return Result(f"stopped: the action '{line}' was repeated without effect.", ok=False)
-        steps.append({"text": line, "done": False})
-        session.update(steps=steps[-12:], detail=f"step {number} of at most {limit}")
-        title, program = window_kind()
-        if is_risky(step, title, program) and not session.confirm({
-                "chip": chip(line), "intro": "argus wants to do this with your mouse and keyboard:", "command": line,
-                "affects": f"window: {title or 'desktop'}", "undo": "may not be possible"}):
-            return Result(f"the user denied the action '{line}'. it did not run.", ok=False, denied=True)
-        with session.panel_hidden():  # The panel must not catch a click meant for the window below it.
-            perform(hands, step, left + step["x"] * image.width // 1000, top + step["y"] * image.height // 1000)
-        steps[-1]["done"] = True
-        history.append(line)
-        session.update(steps=steps[-12:])
-        session.stop_token.wait(0.7)  # Time for the window to react.
-    return Result(f"stopped after {limit} steps. the task may not be complete.", ok=False)
+    with session.panel_hidden():
+        image, left, top = grab_at()
+    raw = session.client.complete([
+        {"role": "system", "content": PROMPT},
+        {"role": "user", "content": f"Task: {task}\nActions so far:\n" + ("\n".join(history[-8:]) or "none"),
+         "images": [encode(image, session.cfg["model"]["image_edge"])]}],
+        schema=ACTION_SCHEMA, max_tokens=700, temperature=0.0, stop=session.stop_token,
+        timeout=session.cfg["limits"]["step_timeout"])
+    try:
+        step = json.loads(raw)
+    except ValueError as error:
+        raise ModelError("the model returned an incomplete action") from error
+    return step, left + step["x"] * image.width // 1000, top + step["y"] * image.height // 1000
+
+
+def allowed(session: "Session", step: dict[str, Any], title: str, program: str) -> bool:
+    """Ask the user first when the action is risky."""
+    line = describe(step)
+    return not is_risky(step, title, program) or session.confirm({
+        "chip": chip(line), "intro": "argus wants to do this with your mouse and keyboard:", "command": line,
+        "affects": f"window: {title or 'desktop'}", "undo": "may not be possible"})
 
 
 def control_device(session: "Session", args: dict[str, Any]) -> Result:
@@ -156,11 +139,16 @@ def control_device(session: "Session", args: dict[str, Any]) -> Result:
                       f"games: {count['games']}. {end}.")
             session.token(report)
             return Result(report, final=True)
-        return operate(session, hands, args["task"])
+        from argus.operate import operate
+        said = next((m["text"] for m in reversed(session.messages) if m["role"] == "user"), "")
+        task = args["task"]
+        if said and len(said) < 400 and said.lower().strip(" .!") != task.lower().strip(" .!"):
+            task += f' (the user said: "{said}")'  # The model sometimes adds details that nobody asked for.
+        return operate(session, hands, task)
     finally:
         hands.close()
         watcher.close()
 
 
-TOOLS = [Tool("control_device", "use the mouse and keyboard in apps that are open: click, type, fill in a form, change a setting, or play "
-              "Solitaire. give the whole task in words", {"task": {"type": "string"}}, "input", control_device)]
+TOOLS = [Tool("control_device", "do something in any installed app, open or not: press its buttons and menus, type, fill in a form, take a photo, "
+              "change a setting, or play Solitaire. give the whole task in words", {"task": {"type": "string"}}, "input", control_device)]

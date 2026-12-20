@@ -205,3 +205,15 @@
 {"id": "open_site-04", "split": "test", "kind": "route", "group": "open_site", "request": "open gemini", "tool": ["open_app"], "args": {"name": "gemini"}}
 {"id": "open_site-05", "split": "tune", "kind": "route", "group": "open_site", "request": "launch claude in my browser", "tool": ["open_app"], "args": {"name": "claude"}}
 {"id": "open_site-06", "split": "test", "kind": "route", "group": "open_site", "request": "go to chatgpt", "tool": ["open_app"], "args": {"name": "gpt"}}
+{"id": "app_task-01", "split": "tune", "kind": "route", "group": "control_device", "request": "take a photo", "tool": ["control_device"], "args": {"task": "photo"}}
+{"id": "app_task-02", "split": "test", "kind": "route", "group": "control_device", "request": "take a photo with my camera", "tool": ["control_device"], "args": {"task": "photo"}}
+{"id": "app_task-03", "split": "tune", "kind": "route", "group": "control_device", "request": "turn on night light", "tool": ["control_device"], "args": {"task": "night"}}
+{"id": "app_task-04", "split": "test", "kind": "route", "group": "control_device", "request": "set a timer for 5 minutes", "tool": ["control_device"], "args": {"task": "5"}}
+{"id": "app_task-05", "split": "tune", "kind": "route", "group": "control_device", "request": "switch the calculator to programming mode", "tool": ["control_device"], "args": {"task": "programming"}}
+{"id": "app_task-06", "split": "test", "kind": "route", "group": "control_device", "request": "in gimp, make the picture black and white", "tool": ["control_device"], "args": {"task": "black"}}
+{"id": "app_task-07", "split": "tune", "kind": "route", "group": "control_device", "request": "add 5 eggs to my shopping list in the text editor app", "tool": ["control_device"], "args": {"task": "eggs"}}
+{"id": "app_task-08", "split": "test", "kind": "route", "group": "control_device", "request": "pause vlc", "tool": ["control_device"], "args": {"task": "vlc"}}
+{"id": "app_task-09", "split": "tune", "kind": "route", "group": "control_device", "request": "turn on dark style in settings", "tool": ["control_device"], "args": {"task": "dark"}}
+{"id": "app_task-10", "split": "test", "kind": "route", "group": "control_device", "request": "put 77 in cell B2 of the open spreadsheet", "tool": ["control_device"], "args": {"task": "b2"}}
+{"id": "app_task-11", "split": "tune", "kind": "route", "group": "control_device", "request": "turn off bluetooth in the settings", "tool": ["control_device"], "args": {"task": "bluetooth"}}
+{"id": "app_task-12", "split": "test", "kind": "route", "group": "control_device", "request": "show hidden files in the file manager", "tool": ["control_device"], "args": {"task": "hidden"}}

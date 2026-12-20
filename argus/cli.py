@@ -71,6 +71,9 @@ def main() -> None:
     commands.add_parser("ui", help="open the panel")
     commands.add_parser("key", help="store an API key in the system keyring").add_argument(
         "provider", choices=["claude", "chatgpt", "gemini"])
+    commands.add_parser("learn", help="learn the installed programs: their menus, buttons and shortcuts").add_argument(
+        "rest", nargs=argparse.REMAINDER, help="names of programs, or --again for all")
+    commands.add_parser("check", help="show what device control can do on this computer")
     commands.add_parser("daemon", help="run the daemon in the foreground")
     args = parser.parse_args()
     if args.command == "chat":
@@ -84,6 +87,12 @@ def main() -> None:
         client = connect("", timeout=3)
         client.send(cmd="status")
         print(json.dumps(client.wait("status"), indent=2))
+    elif args.command == "learn":
+        from argus.learn import main as learn_main
+        sys.exit(learn_main(args.rest))
+    elif args.command == "check":
+        from argus.doctor import main as check_main
+        sys.exit(check_main())
     elif args.command == "logs":
         subprocess.run(["tail", "-n", str(args.n), str(config.DATA_DIR / "logs/argus.log")])
     elif args.command == "eval":

@@ -10,19 +10,21 @@ mkdir -p "$SHARE/pkgs" "$SHARE/models" "$SHARE/bin" "$SHARE/src"
 if [ ! -x "$ROOT/.venv/bin/python" ]; then "${PYTHON:-python3}" -m venv "$ROOT/.venv"; fi
 PYTHONNOUSERSITE=1 "$ROOT/.venv/bin/python" -m pip install -q -r "$ROOT/requirements.txt"
 
-# 2. Ubuntu packages, unpacked into the user's folder instead of installed.
-unpack() {  # unpack FOLDER PACKAGE...
-    local folder="$SHARE/pkgs/$1" box; shift
-    [ -d "$folder/usr" ] && return
+# 2. Helper programs. On Debian and Ubuntu the packages are unpacked into the user's folder, so root is not needed. Other systems have to
+# install them; `argus check` then prints the command for their package manager.
+unpack() {  # unpack FOLDER PROGRAM PACKAGE...
+    local folder="$SHARE/pkgs/$1" program="$2" box; shift 2
+    if [ -d "$folder/usr" ] || command -v "$program" >/dev/null; then return; fi
+    if ! command -v apt-get >/dev/null; then echo "missing: $program (see: argus check)" >&2; return; fi
     box="$(mktemp -d)"
     (cd "$box" && apt-get download "$@" >/dev/null && for deb in *.deb; do dpkg -x "$deb" "$folder"; done)
     rm -r "$box"
 }
-unpack xvfb xvfb
-unpack ripgrep ripgrep
-unpack fd-find fd-find
-unpack ffmpeg ffmpeg
-unpack openbox openbox libobrender32v5 libobt2v5
+unpack xvfb Xvfb xvfb
+unpack ripgrep rg ripgrep
+unpack fd-find fdfind fd-find
+unpack ffmpeg ffmpeg ffmpeg
+unpack openbox openbox openbox libobrender32v5 libobt2v5
 
 # 3. Speech models. A wrong checksum means an incomplete file, which is then continued or fetched again.
 model() {  # model FILE SHA256 URL
