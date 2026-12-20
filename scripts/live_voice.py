@@ -42,10 +42,15 @@ def main() -> None:
             threading.Thread(target=hear, daemon=True).start()
             time.sleep(0.2)
             sent = time.monotonic()
-            voice.command(session, "mic_send")
+            session.emit = lambda event: drafts.append(event["text"]) if event["ev"] == "draft" else None
+            drafts: list[str] = []
+            voice.command(session, "mic_done")
+            while not drafts and time.monotonic() - sent < 20:
+                time.sleep(0.01)
+            print(f"text box filled after {time.monotonic() - sent:.2f} s")
+            sent = time.monotonic()
+            session.ask(drafts[0])  # What Enter does.
             while not (marks.get("first spoken word") and not session.busy):
-                if session.messages and "transcript" not in marks:
-                    marks["transcript"] = time.monotonic()
                 if len(session.messages) > 1 and "first written word" not in marks:
                     marks["first written word"] = time.monotonic()
                 time.sleep(0.01)

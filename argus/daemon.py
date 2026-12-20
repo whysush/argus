@@ -108,7 +108,7 @@ class Daemon:
         elif command in ("open", "reveal"):
             from argus.tools.files import open_path
             open_path(str(message.get("path", "")), reveal=command == "reveal")
-        elif command in ("mic", "mic_send", "mic_cancel"):
+        elif command in ("mic", "mic_done", "mic_cancel"):
             from argus import voice
             voice.command(session, command)
         else:

@@ -140,7 +140,8 @@ def has_speech(pcm: bytes) -> bool:
 
 
 class Listener:
-    """One press of the microphone button: record, show a live transcript, then send the text as a request."""
+    """One press of the microphone button: record and show a live transcript in the field. At the end the text goes into the
+    text box, where the user can edit it. It is never sent by itself."""
 
     def __init__(self, session: "Session") -> None:
         self.session = session
@@ -149,7 +150,8 @@ class Listener:
         self.send = False
         self.recorder = record("@DEFAULT_SOURCE@")
         self.threads = [threading.Thread(target=work, daemon=True, name=work.__name__) for work in (self._record, self._write)]
-        session.show("listening", started=time.time(), partial="", levels=[0] * BARS)
+        self.behind = {"state": session.state, "data": session.data}  # The panel keeps showing this.
+        session.show("listening", started=time.time(), partial="", levels=[0] * BARS, finishing=False, behind=self.behind)
         for thread in self.threads:
             thread.start()
 
@@ -169,8 +171,7 @@ class Listener:
             if len(self.pcm) > MAX_SECONDS * RATE * 2:
                 self.end(True)
         if not self.over.is_set():
-            self.session.messages.append({"role": "assistant", "text": "the microphone could not be opened.",
-                                          "time": time.strftime("%H:%M")})
+            self._report("the microphone could not be opened.")
             self.end(False)
 
     def _write(self) -> None:
@@ -186,23 +187,35 @@ class Listener:
                         self.session.update(partial=partial)
             if self.send:
                 if text := ears.text(bytes(self.pcm), model):
-                    self.session.show("thread")
-                    self.session.ask(text)
-                    return
-                self.session.messages.append({"role": "assistant", "text": "i heard no words.", "time": time.strftime("%H:%M")})
+                    self._back()
+                    self.session.emit({"ev": "draft", "text": text})
+                else:
+                    self._report("i heard no words.")
         except (OSError, ValueError) as error:
             logging.getLogger("argus").warning("speech recognition failed: %s", error)
-            self.session.messages.append({"role": "assistant", "text": f"voice input failed: {error}",
-                                          "time": time.strftime("%H:%M")})
+            self._report(f"voice input failed: {error}")
             self.over.set()
         finally:
             self.recorder.terminate()
             self.recorder.wait()
-            if self.session.state == "listening":
-                self.session.show("thread")
+            self._back()
+
+    def _back(self) -> None:
+        """Show again what was on the panel before."""
+        if self.session.state == "listening":
+            self.session.show(self.behind["state"], **self.behind["data"])
+
+    def _report(self, text: str) -> None:
+        self.session.messages.append({"role": "assistant", "text": text, "time": time.strftime("%H:%M")})
+        self.behind = {"state": "thread", "data": {}}
+        self._back()
+        self.session.emit({"ev": "open_panel"})
 
     def end(self, send: bool) -> None:
+        """Stop recording. With `send`, the text goes to the text box of the field."""
         self.send = send
+        if send and self.session.state == "listening":
+            self.session.update(finishing=True)
         self.over.set()
         self.recorder.terminate()
 
@@ -211,17 +224,19 @@ _listener: Listener | None = None
 
 
 def command(session: "Session", name: str) -> None:
-    """`mic` starts listening, or sends when it already listens. `mic_send` and `mic_cancel` end it."""
+    """`mic` starts listening, or ends it when it already listens. `mic_done` puts the text into the text box and
+    `mic_cancel` throws it away."""
     global _listener
     active = _listener is not None and not _listener.over.is_set()
     if active:
         assert _listener is not None
         _listener.end(name != "mic_cancel")
-    elif name == "mic" and not session.busy:
+    elif name == "mic" and not session.busy and not (_listener and _listener.threads[1].is_alive()):
         session.hush()
         if not session.cfg["voice"]["input"]:
             session.messages.append({"role": "assistant", "text": OFF, "time": time.strftime("%H:%M")})
             session.show("thread")
+            session.emit({"ev": "open_panel"})
             return
         _listener = Listener(session)
 

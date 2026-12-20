@@ -39,7 +39,9 @@ def draw(p: Painter, view: dict[str, Any]) -> None:
     if hot:
         p.fill(W - CELL, 0, CELL, H)
         p.bars(CELL + 10, 21, (view["data"].get("levels") or [0] * 10)[-10:], 8, 16)
-        p.text(CELL + 98, 14, "listening", 11)
+        data = view["data"]
+        words = "writing…" if data.get("finishing") else data.get("partial") or "listening"
+        p.text(CELL + 98, 14, words if len(words) <= 19 else "…" + words[-18:], 11)
     else:
         p.fill(W - CELL, 0, 1, H)
         if not accepts_text(view):
@@ -47,4 +49,4 @@ def draw(p: Painter, view: dict[str, Any]) -> None:
     p.text(W - CELL // 2, 14, "◉", 12, False, BLACK if hot else WHITE, "center")
     p.hit(W - CELL, 0, CELL, H, ("mic",))
     if state not in ("confirm", "escalate"):
-        p.text(W - CELL - 10, 14, "⏎" if state == "files" else "esc", 10, anchor="e")
+        p.text(W - CELL - 10, 14, "⏎" if state == "files" else "space" if hot else "esc", 10, anchor="e")

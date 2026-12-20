@@ -1,11 +1,11 @@
 # Verify phase 8: voice
 
-Voice is off by default. Turn on "voice input" and "spoken replies" in settings (≡), press the mic button, speak, then press space.
+Voice is off by default. Turn on "voice input" and "spoken replies" in settings (≡), press the mic button, speak, and press space. The text appears in the text box, where it can be edited. Enter sends it.
 
 | Command | Expected | Failure looks like |
 |---|---|---|
 | `scripts/setup-deps.sh` | `ok:` for three models, then `dependencies ready` | `failed:` and the file name |
-| `scripts/test.sh tests/test_phase8.py` | `PASS ... 9 passed`. Uses a private sound server, not the real microphone | `FAIL` and the traceback |
+| `scripts/test.sh tests/test_phase8.py` | `PASS ... 11 passed`. Uses a private sound server, not the real microphone | `FAIL` and the traceback |
 | `env -u PYTHONPATH .venv/bin/python scripts/live_voice.py` | three questions with their times | no `first spoken word` |
 | `env -u PYTHONPATH .venv/bin/python scripts/voice_bench.py` | word error rate and speed of both speech models | an error rate above 15% |
 

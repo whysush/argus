@@ -119,20 +119,6 @@ def card(p: Painter, data: dict[str, Any], y: int) -> None:
     p.button(M + 84, y + 70, 134, 34, "Show in folder", ("reveal", data["path"]))
 
 
-def listening(p: Painter, data: dict[str, Any], blink: bool) -> None:
-    p.text(W // 2, 223, f"LISTENING · {clock(time.time() - data.get('started', time.time()))}", 10, True,
-           anchor="center", track=2)
-    levels = data.get("levels") or [0] * 22
-    p.bars((W - 22 * 14) // 2, 276, levels[-22:], 14, 28)
-    lines = wrap(data.get("partial", ""), 40)[-4:]
-    for index, line in enumerate(lines):
-        left = (W - p.width(line, 14)) // 2
-        end = p.text(left, 307 + 22 * index, line, 14)
-        if index == len(lines) - 1:
-            cursor(p, end, 307 + 22 * index, blink)
-    p.text(W // 2, 350 + 22 * (len(lines) - 1), "space to send · esc to cancel", 10, anchor="center")
-
-
 def watching(p: Painter, data: dict[str, Any], blink: bool) -> None:
     label(p, 57, "◎ WATCHING SCREEN")
     p.text(RIGHT, 57, clock(time.time() - data.get("started", time.time())), 10, anchor="e", track=1)
@@ -343,11 +329,12 @@ def settings(p: Painter, data: dict[str, Any]) -> None:
 def draw(p: Painter, view: dict[str, Any], blink: bool, scroll: int, ram: str) -> int:
     """Draw the whole panel. Returns how far the thread can be scrolled."""
     p.clear()
+    tag = TAGS[view["state"]]
+    if view["state"] == "listening":  # Voice input is drawn in the field. The panel keeps what it showed before.
+        view = {**view, **(view["data"].get("behind") or {"state": "thread", "data": {}})}
     state, data, overflow = view["state"], view["data"], 0
     p.fill(0, 0, W, H, BLACK)
-    if state == "listening":
-        listening(p, data, blink)
-    elif state == "watching":
+    if state == "watching":
         watching(p, data, blink)
     elif state == "control":
         control(p, data, blink)
@@ -366,7 +353,7 @@ def draw(p: Painter, view: dict[str, Any], blink: bool, scroll: int, ram: str) -
     p.rule(0, HEAD, W)
     p.text(M, 18, "●", 12, True)
     p.text(34, 18, "ARGUS", 12, True, track=2)
-    p.text(89, 18, TAGS[state], 11)
+    p.text(89, 18, tag, 11)
     for x, glyph, action in ((299, "≡", "settings"), (329, "–", "minimise"), (359, "×", "close")):
         p.text(x, 18, glyph, 12, True, anchor="center")
         p.hit(x - 15, 2, 30, 32, (action,))

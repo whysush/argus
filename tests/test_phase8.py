@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import threading
@@ -52,11 +53,13 @@ def test_voice_is_off_by_default_and_the_mic_says_how_to_turn_it_on(audio):
 def test_question_is_heard_shown_live_and_answered_aloud(audio, question):
     daemon = start([ANSWER, "The capital of France is Paris. It lies on the river Seine [1]."],
                    voice={"input": True, "replies": True})
-    session, partials, client = daemon.session, [], DaemonClient("test", 30)
+    session, partials, drafts, client = daemon.session, [], [], DaemonClient("test", 30)
 
     def watch():
         for event in client.events():
             view = event.get("view", {})
+            if event["ev"] == "draft":
+                drafts.append(event["text"])
             if view.get("state") == "listening":
                 partials.append((view["data"]["partial"], max(view["data"]["levels"])))
     threading.Thread(target=watch, daemon=True).start()
@@ -66,8 +69,12 @@ def test_question_is_heard_shown_live_and_answered_aloud(audio, question):
     voice.command(session, "mic")
     assert wait_for(recorders) and session.state == "listening"
     audio.talk(question)
-    assert wait_for(lambda: any("France" in text for text, _ in partials)), partials  # Shown before it is sent.
-    voice.command(session, "mic_send")
+    assert wait_for(lambda: any("France" in text for text, _ in partials)), partials  # Shown while speaking.
+    voice.command(session, "mic_done")
+    assert wait_for(lambda: drafts) and session.state == "thread"
+    time.sleep(0.3)
+    assert not session.messages and not session.busy  # Nothing is sent until the user presses Enter.
+    session.ask(drafts[0])
     assert wait_for(lambda: len(session.messages) == 2 and not session.busy)
     assert re.sub(r"\W", "", session.messages[0]["text"].lower()) == "whatisthecapitaloffrance"
     assert max(level for _, level in partials) >= 3
@@ -92,7 +99,7 @@ def test_silence_sends_nothing(audio):
     session = start([], voice={"input": True}).session
     voice.command(session, "mic")
     time.sleep(1.5)
-    voice.command(session, "mic_send")
+    voice.command(session, "mic_done")
     assert wait_for(lambda: session.messages) and session.messages[-1]["text"] == "i heard no words."
 
 
@@ -130,3 +137,50 @@ def test_system_audio_is_heard(audio, question):
 
 def test_spoken_text_has_no_marks_or_links():
     assert voice.speakable("**Bold** [2] see https://a.b/c `x`\n```py\ncode\n```") == "Bold see x"
+
+
+def test_the_panel_content_stays_while_listening(audio):
+    session = start([], voice={"input": True}).session
+    session.show("files", query="x", rows=[], folder="~", seconds=0.1)
+    voice.command(session, "mic")
+    assert session.data["behind"]["state"] == "files"
+    voice.command(session, "mic_cancel")
+    assert wait_for(lambda: session.state == "files") and session.data["query"] == "x"
+
+
+def test_space_fills_the_text_box_and_enter_sends_the_edited_text(audio, question, display):
+    """The whole way through the real UI: mic, speech, space, edit, Enter. Only the field is visible until then."""
+    import sys
+    from conftest import ROOT
+    daemon = start([ANSWER, "Paris."], voice={"input": True})
+    session = daemon.session
+
+    def key(*names):
+        subprocess.run(["xdotool", "key", "--delay", "40", *names], check=True)
+
+    def panel_visible():
+        """The panel's top border is a white line on the otherwise black display."""
+        import mss
+        with mss.MSS() as shot:
+            if folder := os.environ.get("ARGUS_SHOTS"):
+                import mss.tools
+                whole = shot.grab({"left": 1274, "top": 450, "width": 420, "height": 630})
+                mss.tools.to_png(whole.rgb, whole.size, output=f"{folder}/voice-{time.monotonic_ns()}.png")
+            line = shot.grab({"left": 1300, "top": 465, "width": 300, "height": 10})
+        return any(line.rgb)
+    ui = subprocess.Popen([sys.executable, "-m", "argus.ui", "--field", "1334,1042", "--mic"], cwd=ROOT)
+    try:
+        assert wait_for(recorders) and wait_for(lambda: session.state == "listening")
+        audio.talk(question)
+        assert wait_for(lambda: "France" in session.data.get("partial", ""))
+        assert not panel_visible()
+        key("space")
+        assert wait_for(lambda: session.state == "thread")
+        time.sleep(0.8)
+        assert not session.messages and not panel_visible()
+        key("BackSpace", "space", "n", "o", "w", "Return")
+        assert wait_for(lambda: len(session.messages) == 2)
+        assert session.messages[0]["text"].endswith("France now") and wait_for(panel_visible)
+    finally:
+        ui.terminate()
+        ui.wait()

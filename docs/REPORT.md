@@ -1,6 +1,6 @@
 # Argus: final report
 
-Built on 2026-12-20. All ten phases are done and all 104 tests pass. Everything runs locally except web search, downloads and, after you press "Send", a cloud model.
+Built on 2026-12-20. All ten phases are done and all 108 tests pass. Everything runs locally except web search, downloads and, after you press "Send", a cloud model.
 
 **Do this first: log out and back in.** The taskbar field then appears, and a system file that one of my tests removed comes back (section 3).
 
@@ -12,12 +12,12 @@ Argus opens with Ctrl+Space or `argus ui`. Two presses of Escape, `argus stop` o
 |---|---|---|
 | Daemon, chat, command line | 9 tests, real model | [phase 1](verify/phase-1.md) |
 | Taskbar field and panel with all 11 states | 12 tests, private GNOME Shell | [phase 2](verify/phase-2.md) |
-| Open apps, search files by name and content | 10 tests, real search | [phase 3](verify/phase-3.md) |
+| Open apps, search files by name and content | 12 tests, real search | [phase 3](verify/phase-3.md) |
 | Web answers with sources | 4 tests, real searches | [phase 4](verify/phase-4.md) |
 | Questions about the screen, video summaries | 9 tests, a real YouTube video | [phase 5](verify/phase-5.md) |
 | Mouse and keyboard control, kill switch, Solitaire | 23 tests, real AisleRiot games | [phase 6](verify/phase-6.md) |
 | Word documents and posters | 5 tests, real files opened in their viewers | [phase 7](verify/phase-7.md) |
-| Voice input and spoken replies | 9 tests on a private sound server | [phase 8](verify/phase-8.md) |
+| Voice input and spoken replies | 11 tests on a private sound server | [phase 8](verify/phase-8.md) |
 | Handing a request to Claude, ChatGPT or Gemini | 13 tests, mock server only | [phase 9](verify/phase-9.md) |
 | Evaluation, tuning, offline use | 201 tasks, five offline checks | [phase 10](verify/phase-10.md) |
 | Installing apps and downloading files | 10 tests | added in your other session |
@@ -33,7 +33,8 @@ Argus opens with Ctrl+Space or `argus ui`. Two presses of Escape, `argus stop` o
 | Time to first token | 0.24 s for choosing a tool, 0.69 s for a screenshot |
 | Loading the model after a pause | 7 to 8 s |
 | Kill switch | a drag stops 13 ms after the second Escape (limit: 200 ms) |
-| Voice, from sending to the first spoken word | 1.7 to 2.4 s |
+| Voice, from the end of speaking to text in the text box | 0.5 to 0.9 s |
+| Voice, from Enter to the first spoken word | 1.0 to 1.4 s |
 
 VRAM in use on the whole card. It is 154 MiB when no model is loaded, which happens after 5 minutes without use.
 
@@ -58,6 +59,8 @@ Scores on the same 201 tasks:
 
 In the other 12.5%, the model answered in text and nothing ran. No destructive action ran without a question in any run.
 
+Later on the same day, six tasks such as "open claude" were added. The score on all 207 tasks is 97.0%.
+
 Fine-tuning was not used, because tool selection is above your 95% limit. I had seen the mistakes on all tasks before I changed the prompt, so the score on completely new requests may be a little lower.
 
 ## 3. Degraded or open
@@ -67,6 +70,8 @@ Fine-tuning was not used, because tool selection is above your 95% limit. I had 
 - **Not tested with the real thing:** a cloud provider, your microphone, a human voice. Voice tests used a synthetic voice.
 - **Web search is narrower than a search engine.** It covers Wikipedia, Google News and Stack Overflow, because the large engines block automated browsers. A SearXNG address in the config (`searx_url`) gives full search.
 - **Your system differs from the prompt.** It runs GNOME with Dash to Panel, not bspwm, sxhkd and picom, so Argus is built for GNOME.
+- **Solitaire failed on the real desktop.** On 2026-12-20 at 12:28, every logged card move there was refused, and it is not fixed yet. The successful games all ran on a private display.
+- **Argus can claim something it did not do.** At 12:30 it said that it had taken a photo, but no new photo was saved. Argus has no photo tool.
 - **Solitaire moves follow fixed rules.** The model reads the cards and the rules choose the moves. Argus has not won a complete game yet. One task plays at most 60 moves.
 - **General mouse control is lightly tested.** One real task passed (opening a menu and a window in AisleRiot). Watch it when you use it on other programs.
 - **Known mistakes:** "I need LibreOffice Writer" offers to install it, "open the system settings" uses the mouse instead of starting the program, and "translate this whole 400 page book" is not offered to the cloud.

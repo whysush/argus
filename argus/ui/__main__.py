@@ -22,18 +22,21 @@ BLINK_MS = 530
 
 
 class App:
-    def __init__(self, position: str | None, client: DaemonClient) -> None:
+    def __init__(self, position: str | None, client: DaemonClient, hidden: bool = False) -> None:
+        """With `hidden`, only the field is shown: voice input needs no panel."""
         self.client = client
         self.view: dict[str, Any] = {"state": "thread", "data": {}, "messages": [], "busy": False, "model": "",
                                      "quant": "", "online": False, "corner": "br", "reduce_motion": False, "voice": False}
         self.last_key = self.question_at = 0.0
-        self.blink, self.scroll, self.overflow, self.hidden, self.dirty = True, 0, 0, False, False
+        self.blink, self.scroll, self.overflow, self.hidden, self.dirty = True, 0, 0, hidden, False
         survive_x_errors()
         self.root = tk.Tk(className="argus")
         self.root.withdraw()
         self.field_at = field_rect(position)
         self.field_win, self.field_paint = self._window(field.W, field.H)
         self.panel_win, self.panel_paint = self._window(panel.W, panel.H)
+        if hidden:
+            self.panel_win.withdraw()
         self.field_win.geometry(f"+{self.field_at.x}+{self.field_at.y}")
         self.entry = tk.Entry(self.field_win, bg=BLACK, fg=WHITE, insertbackground=WHITE, relief="flat", bd=0,
                               highlightthickness=0, font=(FAMILY, -12), insertwidth=7, insertontime=BLINK_MS,
@@ -150,6 +153,10 @@ class App:
                     self.show_panel()
                     self.focus()
                 return
+            elif event["ev"] == "draft":
+                self.add_draft(event["text"])
+            elif event["ev"] == "open_panel":
+                self.show_panel()
             elif event["ev"] == "capture":
                 # Step aside while a screenshot is taken.
                 (self.panel_win.withdraw if event["on"] or self.hidden else self.panel_win.deiconify)()
@@ -164,8 +171,22 @@ class App:
         for delay in (1, 150, 400):
             self.root.after(delay, self.grab_focus)
 
+    def add_draft(self, text: str) -> None:
+        """Put spoken text into the text box, after anything that is typed there already. Enter sends it."""
+        typed = self.entry.get().rstrip()
+        self.entry.delete(0, "end")
+        self.entry.insert(0, f"{typed} {text}".lstrip())
+        self.entry.icursor("end")
+        self.entry.xview_moveto(1.0)
+        self.place_entry()
+        self.focus()
+
     def grab_focus(self) -> None:
         if self.view["state"] == "control":
+            return
+        if self.view["state"] == "listening":
+            self.keyboard.give(self.field_win)
+            self.field_win.focus_set()  # Not the text box: space ends the recording and must not be typed.
             return
         question = self.view["state"] in ("confirm", "escalate")
         if field.accepts_text(self.view) or self.hidden:
@@ -230,7 +251,7 @@ class App:
         elif state == "escalate":
             self.act("answer", None)  # Enter keeps the request local. Sending needs a click.
         elif state == "listening":
-            self.client.send(cmd="mic_send")
+            self.client.send(cmd="mic_done")
         elif text:
             if not self.view["busy"]:
                 self.client.send(cmd="ask", text=text)
@@ -262,7 +283,7 @@ class App:
                 self.act("answer", True)
             return "break"
         if self.view["state"] == "listening" and event.keysym == "space":
-            self.client.send(cmd="mic_send")
+            self.client.send(cmd="mic_done")
             return "break"
         return None
 
@@ -304,7 +325,7 @@ def main(arguments: list[str] | None = None) -> None:
     client.send(cmd="ui_open", click=args.click, mic=mic)
     if not client.wait("ui_open")["first"]:
         return  # A UI process is already open and has received the click.
-    app = App(args.field, client)
+    app = App(args.field, client, hidden=mic)
     client.send(cmd="hello", role="ui")
     if mic:
         client.send(cmd="mic")
