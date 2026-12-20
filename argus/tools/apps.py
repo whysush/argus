@@ -24,6 +24,10 @@ FOLDERS = [HOME / ".local/share/applications", HOME / ".local/share/flatpak/expo
 ALIASES = {"browser": "firefox", "files": "nautilus", "file manager": "nautilus", "vs code": "visual studio code",
            "vscode": "visual studio code", "solitaire": "aisleriot", "clock": "clocks"}
 
+# "open claude" means the website in the default browser (user decision, 2026-12-20), even if an app has the same name.
+SITES = {"claude": ("Claude", "https://claude.ai"), "chatgpt": ("ChatGPT", "https://chatgpt.com"),
+         "gemini": ("Gemini", "https://gemini.google.com")}
+
 
 @dataclass
 class App:
@@ -78,17 +82,29 @@ def find_app(name: str, apps: list[App] | None = None) -> App | None:
     return best if value >= 0.55 else None
 
 
+def find_site(name: str) -> tuple[str, str] | None:
+    """Name and address when one of SITES is meant. Small typing mistakes such as "chatghpt" are accepted."""
+    query = re.sub(r"^(the|my)\s+|\s+(app|ai|web ?site|web ?page|page)$|\.(ai|com)$", "", name.lower().strip())
+    query = re.sub(r"[\s-]", "", query)
+    close = difflib.get_close_matches(query, SITES, n=1, cutoff=0.83)
+    return SITES[close[0]] if close else None
+
+
 def launch_command(app: App) -> list[str]:
     """Exec line without the %-codes that stand for files and icons."""
     return [part for part in shlex.split(app.command) if not re.fullmatch(r"%[a-zA-Z]|@@u?", part)]
 
 
 def open_app(session: "Session", args: dict[str, Any]) -> Result:
+    # Argus's own Python variables must not leak into other programs.
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "ARGUS"))}
+    if site := find_site(args["name"]):
+        subprocess.Popen(["xdg-open", site[1]], start_new_session=True, env=env, cwd=HOME,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return Result(f"opened {site[0]} ({site[1]}) in the web browser.")
     app = find_app(args["name"])
     if not app:
         return Result(f"no installed application matches '{args['name']}'.", ok=False)
-    # Argus's own Python variables must not leak into other programs.
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "ARGUS"))}
     subprocess.Popen(launch_command(app), start_new_session=True, env=env, cwd=HOME,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return Result(f"opened {app.name}.")

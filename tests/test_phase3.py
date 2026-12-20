@@ -73,3 +73,24 @@ def test_delete_asks_first(box):
             client.send(cmd="answer", id=view["data"]["id"], value=False)
     ask("delete it", deny)
     assert target.exists() and seen[0]["chip"] == "DELETE" and "keep.txt" in seen[0]["command"]
+
+
+def test_cloud_chats_open_in_the_browser(monkeypatch):
+    started = []
+    monkeypatch.setattr(apps.subprocess, "Popen", lambda command, **options: started.append(command))
+    for name in ("claude", "Claude AI", "chatgpt", "chat gpt", "chatghpt", "chatgpt.com", "Gemini"):
+        assert "in the web browser" in apps.open_app(None, {"name": name}).text, name
+    assert [c[1] for c in started] == ["https://claude.ai"] * 2 + ["https://chatgpt.com"] * 4 + ["https://gemini.google.com"]
+    assert all(c[0] == "xdg-open" for c in started)
+    for name in ("claude code", "firefox", "cloud", "geany"):
+        assert apps.find_site(name) is None, name
+
+
+def test_only_plain_requests_to_open_a_chat_skip_the_model():
+    from argus.agent import site_call
+    for request in ("open claude", "Open ChatGPT.", "open chatghpt", "please open up gemini", "launch claude in my browser",
+                    "can you open gemini for me?", "go to chatgpt"):
+        assert site_call(request), request
+    for request in ("ask claude to review this", "open claude and ask it for a recipe", "open firefox", "send this to chatgpt",
+                    "what is gemini?", "open the file claude.txt"):
+        assert site_call(request) is None, request

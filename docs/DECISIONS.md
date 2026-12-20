@@ -38,3 +38,4 @@
 36. **Argus ignores recordings without speech.** Whisper invents words from silence, such as "Subscribe to our channel".
 37. **Test displays use numbers from 90.** On 2026-12-20 at 03:23 an offline test started Xvfb in a network namespace, where it could not see the real display. It took number :0 and removed `/tmp/.X11-unix/X0` and `/tmp/.X0-lock` when it ended. The lock file was written again by hand. The socket file comes back at the next login.
 38. **X errors never end the UI.** Under load, about 1 start in 10 failed because a second X connection asked about a window that Tk had not finished creating. The UI now waits for Tk first, and ignores X errors.
+39. **"Open claude", "open chatgpt" and "open gemini" open the website in the default browser** (user decision, 2026-12-20). Asking one of them to answer something still opens the panel that offers to send the request.

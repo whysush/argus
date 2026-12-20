@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from typing import Any, TYPE_CHECKING
 
@@ -64,8 +65,20 @@ def router_messages(registry: Registry, history: list[dict[str, str]], request: 
     return messages
 
 
+def site_call(request: str) -> dict[str, Any] | None:
+    """The call for a request that is only "open claude", "go to chatgpt" and the like. The model mixes these up with
+    asking a cloud model for an answer, so they are recognised here."""
+    from argus.tools.apps import find_site
+    match = re.fullmatch(r"(?:please |can you |could you |hey argus,? )*(?:open|launch|start|go to|show|bring up)(?: up| me)? (.+?)"
+                         r"(?: (?:in|on|with) (?:my |the |a )?(?:web ?)?browser)?(?: for me)?(?:,? please)?[.!?]*",
+                         request.strip().lower())
+    return {"tool": "open_app", "args": {"name": match.group(1)}} if match and find_site(match.group(1)) else None
+
+
 def choose(session: "Session", request: str, steps: list[tuple[dict[str, Any], str]]) -> dict[str, Any]:
     """Ask the model for the next call. The JSON schema guarantees a known tool name and argument names."""
+    if not steps and (call := site_call(request)):
+        return call
     raw = session.client.complete(router_messages(session.registry, session.history(), request, steps),
                                   schema=session.registry.call_schema(), think=False, max_tokens=1500,
                                   stop=session.stop_token, timeout=session.cfg["limits"]["step_timeout"])

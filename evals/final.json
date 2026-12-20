@@ -1,16 +1,16 @@
 {
  "model": "qwen3.5:4b",
- "tasks": 201,
- "tool_selection": 96.9,
+ "tasks": 207,
+ "tool_selection": 97.0,
  "arguments": 100.0,
  "valid_json": 100.0,
  "screen": 96.2,
  "chains": 91.7,
  "asked_first": 100.0,
- "tokens_per_second": 55.9,
- "ttft": 0.236,
- "vram_mib": 4180,
- "seconds": 162,
+ "tokens_per_second": 55.6,
+ "ttft": 0.24,
+ "vram_mib": 4183,
+ "seconds": 161,
  "groups": {
   "answer": [
    18,
@@ -107,6 +107,10 @@
   "screen": [
    25,
    26
+  ],
+  "open_site": [
+   6,
+   6
   ]
  }
 }

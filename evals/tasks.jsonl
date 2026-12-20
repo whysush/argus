@@ -199,3 +199,9 @@
 {"id": "screen-24", "split": "test", "kind": "screen", "group": "screen", "image": "browser.png", "request": "What does the button say?", "expect": "basket"}
 {"id": "screen-25", "split": "tune", "kind": "screen", "group": "screen", "image": "browser.png", "request": "How many reviews does the lamp have?", "expect": "212"}
 {"id": "screen-26", "split": "test", "kind": "screen", "group": "screen", "image": "browser.png", "request": "Is it in stock?", "expect": "stock|yes"}
+{"id": "open_site-01", "split": "tune", "kind": "route", "group": "open_site", "request": "open claude", "tool": ["open_app"], "args": {"name": "claude"}}
+{"id": "open_site-02", "split": "test", "kind": "route", "group": "open_site", "request": "open chatgpt", "tool": ["open_app"], "args": {"name": "gpt"}}
+{"id": "open_site-03", "split": "tune", "kind": "route", "group": "open_site", "request": "open chatghpt", "tool": ["open_app"], "args": {"name": "chat"}}
+{"id": "open_site-04", "split": "test", "kind": "route", "group": "open_site", "request": "open gemini", "tool": ["open_app"], "args": {"name": "gemini"}}
+{"id": "open_site-05", "split": "tune", "kind": "route", "group": "open_site", "request": "launch claude in my browser", "tool": ["open_app"], "args": {"name": "claude"}}
+{"id": "open_site-06", "split": "test", "kind": "route", "group": "open_site", "request": "go to chatgpt", "tool": ["open_app"], "args": {"name": "gpt"}}

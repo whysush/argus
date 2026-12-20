@@ -74,6 +74,8 @@ class Bench:
 
     def call(self, request: str, steps: list[Any], history: list[dict[str, str]]) -> dict[str, Any]:
         """The same request to the model as argus.agent.choose makes, with the measurements kept."""
+        if not steps and (known := agent.site_call(request)):
+            return known
         raw = self.client.complete(agent.router_messages(self.registry, history, request, steps),
                                    schema=self.registry.call_schema(), think=self.think, max_tokens=3000)
         self.note()
